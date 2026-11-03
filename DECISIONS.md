@@ -1476,6 +1476,106 @@ No weight decision is reopened.
 count, as before. A filing whose instance cannot be fetched is tried again
 at the next rebuild.
 
+## 2026-11-03: Market context recorded with every cohort; regime labels fixed
+
+**Decision.** Record the market's state with every research cohort from the
+Nov 16 cycle onward, and fix the labels used to describe it now, before any
+cohort is read against them. Market context is descriptive only. It never
+changes a score, rank or screen status, and it is not a timing rule.
+
+**Why context, and not a timer.** Since 2017 the backtest holds one bear market
+and a handful of corrections, so a timing rule would rest on four to six
+events. The forward tests, though, need to be read against market conditions:
+the study below shows v3's measured edge roughly doubles in months when the
+market falls. A first year of forward cohorts in a falling market would
+flatter v3 and `defensive-v1`, and a rising one would make 1M results look
+weak, whatever their skill.
+
+**What is recorded (`market-context-v1`, `src/market_context.py`).**
+- **Source:** daily closes from the price source already in use. No new
+  provider and no API key.
+- **Indexes:** SPY, IWM (U.S. small caps) and XIU.TO (the Canadian
+  benchmark). For each: the 200-day average, the drawdown from the
+  252-session high, returns over 1, 3, 6 and 12 months, and 3-month
+  volatility.
+- **VIX:** level and one-year percentile.
+- **Yields:** the 10-year and 3-month Treasury yields (`^TNX`, `^IRX`) and the
+  curve between them.
+- **Credit:** HYG against IEF, as a credit-appetite proxy.
+- **Sectors:** 3-month and 12-month returns of the 11 U.S. sector ETFs.
+- **Breadth in the run's own tradeable names:** the share rising over six
+  months and the share within 10% of their high, read from price signals
+  each row already carries. This costs no extra provider calls.
+- **When:** as of the last session closed at the run's anchor. Before 21:00
+  UTC that is the previous session, so a snapshot comes out the same
+  whenever it is rebuilt.
+- **Where it goes:**
+  - The freeze stores the summary in the cohort as `market_context`,
+    outside the baseline ID.
+  - The full snapshot is exported as `market_context_RUN_ID.json` and `.md`.
+  - Resolutions carry it forward as `market_context_at_freeze`.
+  - The monthly report has a "Market at freeze" section.
+  - The dashboard has a Market panel.
+  - `--market-context RUN_ID` measures any saved run.
+- **Failure handling:** a missing series leaves a gap and never blocks a
+  freeze.
+
+**The labels (`market-regime-v1`), fixed now.**
+- **Trend**, applied to SPY, IWM and XIU separately. It needs 200 sessions of
+  history.
+  - `bear`: 20% or more below the 252-session closing high.
+  - `correction`: 10% to 20% below that high.
+  - `downtrend`: less than 10% below it, and under the 200-day average.
+  - `uptrend`: otherwise.
+- **Volatility**, from the VIX: `high` at 25 or above, `low` below 15,
+  `normal` between.
+- **Size leadership:** small caps leading when IWM's 6-month return beats
+  SPY's.
+
+A change to any threshold is `market-regime-v2`, with the old labels kept for
+cohorts already frozen.
+
+The small-cap label is there because the universe is mostly small caps.
+On Oct 19 the S&P 500 was 1.6% below its high, an uptrend, while IWM was 10.9%
+below its own, a correction. Breadth agreed: 42% of tradeable names were
+rising over six months, against 56% of the names passing the screen.
+
+**What the regime study found (`--regime-study`, `src/regime_study.py`).** It
+covers the Oct 19 backtest's 109 month-ends, Aug 2017 to Aug 2026. Each
+month-end was labelled with the rules above and the monthly ICs grouped by
+label. It is descriptive, and its groups are small.
+- **The market's state when the screen is formed matters little.** v3's 1Y IC
+  is 0.080 in U.S. uptrend months (76), 0.074 in corrections (12) and 0.063 in
+  the 3 bear months. It is 0.052 when the VIX is high (19) and 0.081 to 0.085
+  otherwise. At 6M and 1Y every group is positive. At 1M, downtrend months
+  (8, IC -0.038) and small-cap bear months (11, IC -0.012) are slightly
+  negative.
+- **What the market does next matters a lot.**
+
+  | Horizon | v3 IC, market fell next | v3 IC, market rose next | Rank correlation with the benchmark's return |
+  |---|---|---|---|
+  | 1M | 0.113 (34 months) | 0.018 (52% positive) | -0.46 |
+  | 6M | 0.119 (23 months) | 0.056 (78% positive) | -0.39 |
+  | 1Y | 0.179 (13 months) | 0.061 (75% positive) | -0.45 |
+
+  v2 shows the same pattern more strongly, with correlations of -0.49 to -0.61.
+
+  The edge is a defensive tilt plus something that survives rising markets.
+  At 6M and 1Y v3 is still positive in three months of four when the market
+  rises. At 1M in a rising market it is close to nothing.
+
+**How to apply.**
+- **Read each forward result against the market's path.** When the pooled
+  forward record is judged, compare it with what this study implies for the
+  market path that actually happened, not with the all-months average.
+  For example, a rising-market year should be expected to give v3 a 6M IC
+  near 0.056, not 0.070.
+- **Treat `defensive-v1` and the AI review's `avoid` split the same way.**
+  Their pre-registered rules stay as written. The market path is reported
+  next to them as context.
+- **No timing rule is planned.** One would need its own pre-registered
+  forward test.
+
 ## Standing caveats that gate any promotion to "official"
 
 - **Survivorship.** The backtest's universe is chosen point in time from

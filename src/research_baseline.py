@@ -53,8 +53,15 @@ def build_research_baseline(
     run_id: str,
     baseline_as_of: str,
     config: dict | None = None,
+    market_context: dict | None = None,
 ) -> dict:
-    """Freeze a research queue into labelled cohorts with fixed horizons."""
+    """Freeze a research queue into labelled cohorts with fixed horizons.
+
+    ``market_context`` is the market as of the anchor
+    (``src.market_context.summary``), frozen so each outcome can be read
+    against the conditions it was earned in. It is not part of the baseline
+    ID, and None records that it could not be measured.
+    """
     config = validated_config(config)
     anchor = _parse_time(baseline_as_of)
     scored = [
@@ -130,6 +137,7 @@ def build_research_baseline(
             defensive_definition()
             if any(row.get(DEFENSIVE_FIELD) is not None for row in queue) else None
         ),
+        "market_context": market_context,
         "interpretation_warning": INTERPRETATION_WARNING,
         "official_scores_and_ranks_unchanged": True,
         "candidates": candidates,

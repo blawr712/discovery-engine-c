@@ -534,6 +534,43 @@ the immutable forward baseline remain visible in the same run context. Fixed
 1M, 3M, 6M, and 1Y outcomes stay labeled pending until their eligibility dates.
 Changing a dashboard filter never makes a market-data or AI request.
 
+### Market context
+
+Every research cohort records the market's state when it is frozen, so each
+forward result can be read against the conditions it was earned in. It is
+context only: it never changes a score, rank or screen status, and it is not
+a timing signal. It needs no new data provider or API key.
+
+```powershell
+python main.py --market-context RUN_ID
+```
+
+The command measures any saved run and writes `market_context_RUN_ID.json` and
+`.md`. Cohorts frozen by `--freeze-research-baseline` or the monthly cycle do
+this automatically. The snapshot covers:
+
+- **Indexes:** the S&P 500 (SPY), U.S. small caps (IWM) and the TSX 60 (XIU):
+  each one's trend against its 200-day average, its distance from its high,
+  and its returns.
+- **VIX**, Treasury yields and the yield curve.
+- **Credit appetite:** high-yield bonds against Treasuries.
+- **Sector returns.**
+- **Breadth in the run's own tradeable names.**
+
+Fixed labels (`market-regime-v1`: uptrend, downtrend, correction, bear; VIX
+low, normal or high) describe it in one line. The rules are in DECISIONS.md
+(2026-11-03). The dashboard shows the snapshot in its Market panel, and the
+monthly report lists the market at each freeze.
+
+```powershell
+python main.py --regime-study RUN_ID
+```
+
+This groups a backtest's monthly rank correlations by the same labels,
+measured at each month-end, and by whether the market rose or fell over the
+following horizon. It writes `regime_study_RUN_ID.json` and `.md`, and is
+descriptive only.
+
 ## Core Principles
 
 - Discovery over prediction
@@ -555,7 +592,8 @@ python main.py --monthly
 
 That one command rebuilds both universes, runs discovery over the full
 universe, indexes the run, collects Moonshot market-risk evidence, calibrates
-Moonshot, freezes the Score v3 research queue as a forward baseline, and
+Moonshot, freezes the Score v3 research queue as a forward baseline with a
+snapshot of market conditions, and
 resolves every earlier baseline with a horizon that has matured since it was
 last measured. It writes `data/exports/monthly_cycle_<cycle>.md` with what each
 step did and the selected-versus-control outcome of each newly matured horizon.

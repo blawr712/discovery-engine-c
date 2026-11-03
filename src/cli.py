@@ -71,6 +71,17 @@ def parse_args(arguments: Sequence[str] | None = None) -> argparse.Namespace:
         help="freeze a completed run's research queue as a forward-test cohort",
     )
     selection.add_argument(
+        "--market-context",
+        metavar="RUN_ID",
+        help="measure and export market conditions at a completed run's anchor "
+        "(context only; never changes a score or rank)",
+    )
+    selection.add_argument(
+        "--regime-study",
+        metavar="RUN_ID",
+        help="group a backtest's monthly results by market conditions (descriptive only)",
+    )
+    selection.add_argument(
         "--resolve-baselines",
         metavar="RUN_ID",
         help="measure a frozen Moonshot forward baseline against realized prices",

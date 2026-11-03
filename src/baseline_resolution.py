@@ -191,6 +191,8 @@ def resolve_baseline(
         "baseline_id": baseline.get("baseline_id"),
         "baseline_as_of": baseline.get("baseline_as_of"),
         "model_version": baseline.get("model_version"),
+        # Older baselines froze no market snapshot; None says so.
+        "market_context_at_freeze": baseline.get("market_context"),
         "resolved_at": as_of_date.isoformat(),
         "config": config,
         "candidate_count": len(candidates),

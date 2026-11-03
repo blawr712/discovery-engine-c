@@ -108,6 +108,7 @@ from src.research_baseline import (
     build_research_baseline,
     export_research_baseline,
 )
+from src import market_context
 from src.rescore import rescore_results
 from src.sec_mapping import resolve_sec_ticker
 from src.statements_extract import extract_from_statements
@@ -240,6 +241,12 @@ def main(arguments=None):
         return
     if args.freeze_research_baseline:
         freeze_saved_research_baseline(args.freeze_research_baseline)
+        return
+    if args.market_context:
+        market_context_command(args.market_context)
+        return
+    if args.regime_study:
+        regime_study_command(args.regime_study)
         return
     if args.resolve_baselines:
         resolve_saved_baseline(
@@ -657,7 +664,11 @@ def run_monthly(
         if "research" in available_baseline_kinds(OUTPUT_DIR, context.run_id):
             return {"detail": "research baseline already frozen"}
         freeze_saved_research_baseline(context.run_id)
-        return {"detail": "research baseline frozen"}
+        market = _frozen_market_context(context.run_id)
+        return {
+            "detail": f"research baseline frozen; market: {market_context.describe(market)}",
+            "market": market,
+        }
 
     def resolve_step(context):
         due = due_baselines(OUTPUT_DIR, context.now)
@@ -1216,6 +1227,16 @@ def survivorship_test(run_id: str) -> None:
     print(f"Survivorship report: {markdown_path}")
 
 
+def _frozen_market_context(run_id: str) -> dict | None:
+    """The market summary frozen into a run's research cohort, if any."""
+    for path in sorted(OUTPUT_DIR.glob(f"research_forward_baseline_{run_id}_*.json")):
+        try:
+            return json.loads(path.read_text(encoding="utf-8")).get("market_context")
+        except (OSError, json.JSONDecodeError):
+            return None
+    return None
+
+
 def _resolution_headline(entry: dict) -> dict:
     """Selected and control outcomes for each newly due horizon of a baseline."""
     path = OUTPUT_DIR / f"baseline_resolution_{entry['kind']}_{entry['run_id']}.json"
@@ -1223,7 +1244,7 @@ def _resolution_headline(entry: dict) -> dict:
         resolution = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return {}
-    headline = {}
+    headline = {"market_at_freeze": resolution.get("market_context_at_freeze")}
     for horizon in entry["horizons"]:
         measured = (resolution.get("horizons") or {}).get(horizon) or {}
         headline[horizon] = {
@@ -1258,6 +1279,97 @@ def _resolution_headline(entry: dict) -> dict:
     return headline
 
 
+def market_snapshot_for_run(
+    anchor_iso: str,
+    results: list[dict],
+    queue: list[dict] | None,
+    source=None,
+) -> dict | None:
+    """Market conditions at a run's anchor, or None if they can't be read.
+
+    Failure-isolated: a missing series leaves a gap in the snapshot, and an
+    unexpected error leaves the cohort without one, never unfrozen.
+    """
+    try:
+        source = source or build_market_data_source()
+        histories = {}
+        for symbol in market_context.symbols():
+            try:
+                histories[symbol] = source.get_price_history(symbol, "2y")
+            except Exception as error:  # noqa: BLE001 - one series at a time
+                print(f"Market context: {symbol} unavailable ({error})")
+                histories[symbol] = None
+        statuses = {
+            str(row.get("ticker")): row.get("screen_status") for row in (queue or [])
+        }
+        return market_context.build_snapshot(
+            histories, datetime.fromisoformat(anchor_iso), results, statuses,
+        )
+    except Exception as error:  # noqa: BLE001 - context must never block a freeze
+        print(f"Market context not recorded: {error}")
+        return None
+
+
+def export_market_context(snapshot: dict, run_id: str) -> dict:
+    """Write a run's market snapshot as JSON and Markdown."""
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    json_path = OUTPUT_DIR / f"market_context_{run_id}.json"
+    markdown_path = OUTPUT_DIR / f"market_context_{run_id}.md"
+    temporary = json_path.with_suffix(".json.tmp")
+    temporary.write_text(json.dumps(snapshot, indent=2, sort_keys=True), encoding="utf-8")
+    temporary.replace(json_path)
+    markdown_path.write_text(market_context.render_markdown(snapshot, run_id), encoding="utf-8")
+    return {
+        "market_context_json_path": str(json_path),
+        "market_context_markdown_path": str(markdown_path),
+    }
+
+
+def market_context_command(run_id: str) -> None:
+    """Measure and export the market at a saved run's anchor."""
+    try:
+        manifest, results = load_saved_run(RUN_DIR, run_id)
+    except (FileNotFoundError, OSError, ValueError, KeyError) as error:
+        raise SystemExit(f"Unable to load run {run_id}: {error}") from error
+    queue, _ = build_research_queue(results)
+    snapshot = market_snapshot_for_run(str(manifest["completed_at"]), results, queue)
+    if snapshot is None:
+        raise SystemExit("Market context could not be measured.")
+    paths = export_market_context(snapshot, run_id)
+    print(f"Market context for run {run_id}, through {snapshot['through_session']}")
+    print(market_context.describe(snapshot))
+    if snapshot["missing_series"]:
+        print(f"Missing series: {', '.join(snapshot['missing_series'])}")
+    print(f"Saved to: {paths['market_context_json_path']}")
+    print("Scores, ranks and the queue order: unchanged")
+
+
+def regime_study_command(run_id: str) -> None:
+    """Group a backtest's monthly ICs by market-regime-v1 labels."""
+    from src import regime_study
+
+    try:
+        periods = regime_study.load_periods(OUTPUT_DIR, run_id)
+    except FileNotFoundError as error:
+        raise SystemExit(str(error)) from error
+    source = build_market_data_source()
+    histories = {}
+    for symbol in regime_study.STUDY_SYMBOLS:
+        try:
+            histories[symbol] = source.get_price_history(symbol, "max")
+        except Exception as error:  # noqa: BLE001 - reported, not fatal
+            print(f"Regime study: {symbol} unavailable ({error})")
+            histories[symbol] = None
+    result = regime_study.study(periods, histories)
+    json_path = OUTPUT_DIR / f"regime_study_{run_id}.json"
+    markdown_path = OUTPUT_DIR / f"regime_study_{run_id}.md"
+    json_path.write_text(json.dumps(result, indent=2), encoding="utf-8")
+    markdown_path.write_text(regime_study.render_markdown(result, run_id), encoding="utf-8")
+    print(f"Regime study for backtest {run_id}: {result['periods']} month-ends "
+          f"({result['first_period']} to {result['last_period']})")
+    print(f"Saved to: {markdown_path}")
+    print("Descriptive only: no score, filter or timing rule uses it.")
+
 def freeze_saved_research_baseline(run_id: str) -> None:
     """Freeze a completed run's research queue as a forward-test cohort."""
     try:
@@ -1271,8 +1383,14 @@ def freeze_saved_research_baseline(run_id: str) -> None:
                 f"Run {run_id} has no Score v3 rankings to freeze. "
                 "Rescore it first with --rescore-run."
             )
-        baseline = build_research_baseline(queue, run_id, baseline_as_of)
+        snapshot = market_snapshot_for_run(baseline_as_of, results, queue)
+        baseline = build_research_baseline(
+            queue, run_id, baseline_as_of,
+            market_context=market_context.summary(snapshot) if snapshot else None,
+        )
         artifacts = export_research_baseline(baseline, OUTPUT_DIR)
+        if snapshot:
+            artifacts.update(export_market_context(snapshot, run_id))
         manifest_path = record_research_baseline(
             RUN_DIR,
             run_id,
@@ -1294,6 +1412,7 @@ def freeze_saved_research_baseline(run_id: str) -> None:
 
     print(f"Research baseline frozen for run: {run_id}")
     print(f"Model: {baseline['model_version']} · anchored {baseline['baseline_as_of']}")
+    print(f"Market at freeze: {market_context.describe(baseline.get('market_context'))}")
     print(f"Baseline ID: {baseline['baseline_id'][:16]}")
     print(f"Candidates: {baseline['candidate_count']}")
     for name, count in baseline["cohort_counts"].items():

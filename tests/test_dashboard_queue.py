@@ -178,3 +178,31 @@ class ResearchQueueAndEvidenceTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MarketContextRouteTests(unittest.TestCase):
+    def test_market_route_serves_the_snapshot_or_says_how_to_make_one(self):
+        with tempfile.TemporaryDirectory() as directory:
+            database, exports, run_id = ResearchQueueAndEvidenceTests()._fixture(Path(directory))
+            server = create_dashboard_server(
+                database, port=0, watchlist_path=Path(directory) / "w.json",
+                moonshot_directory=exports,
+            )
+            thread = Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                base = f"http://127.0.0.1:{server.server_address[1]}"
+                missing = json.loads(urlopen(f"{base}/api/market?run_id={run_id}").read())
+                self.assertFalse(missing["available"])
+                self.assertIn(f"--market-context {run_id}", missing["message"])
+                (exports / f"market_context_{run_id}.json").write_text(json.dumps({
+                    "version": "market-context-v1", "regime": {"us": "uptrend"},
+                }), encoding="utf-8")
+                found = json.loads(urlopen(f"{base}/api/market?run_id={run_id}").read())
+                self.assertTrue(found["available"])
+                self.assertEqual(found["regime"]["us"], "uptrend")
+                html = urlopen(f"{base}/").read().decode("utf-8")
+                self.assertIn('id="market"', html)
+                self.assertIn("loadMarket", html)
+            finally:
+                server.shutdown()

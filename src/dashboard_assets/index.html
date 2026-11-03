@@ -93,6 +93,7 @@
     .market-summary { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:9px; margin:14px 0; }
     .market-stat { padding:11px; border:1px solid var(--line); border-radius:9px; background:var(--raised); }
     .market-stat span { display:block; color:var(--muted); font-size:10px; text-transform:uppercase; } .market-stat strong { font-size:17px; }
+    .market-tables { display:grid; grid-template-columns:repeat(auto-fit,minmax(440px,1fr)); gap:12px; } .market-tables h3 { margin:6px 0 8px; font-size:13px; }
     .chart-shell { margin:14px 0 22px; padding:14px; border:1px solid var(--line); border-radius:10px; background:#060e12; }
     .chart-controls { display:flex; align-items:flex-start; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-bottom:8px; }
     .range-buttons { display:flex; gap:5px; } .range-buttons button { height:28px; padding:0 8px; font-size:11px; }
@@ -156,6 +157,7 @@
   <div class="app-shell">
   <aside class="sidebar"><div class="brand"><div class="brand-mark">D</div><div><strong>Discovery</strong><span>Research terminal</span></div></div><div class="nav-label">Workspace</div><nav>
     <a href="#overview"><span class="nav-icon">◆</span><span>Overview</span></a>
+    <a href="#market"><span class="nav-icon">◐</span><span>Market</span></a>
     <a href="#queue"><span class="nav-icon">★</span><span>Research screen</span></a>
     <a href="#candidates"><span class="nav-icon">◎</span><span>Candidates</span></a>
     <a href="#moonshots"><span class="nav-icon">☄</span><span>Moonshots</span></a>
@@ -173,6 +175,11 @@
       <div class="metric"><span>Latest completed</span><strong id="latestDate">—</strong></div>
       <div class="metric"><span>Price coverage</span><strong id="priceCoverage">—</strong></div>
     </div></section>
+    <section id="market" class="panel section-anchor">
+      <div class="panel-head"><div><div class="eyebrow">Context only · never changes a score, rank or screen status · not a timing signal</div><h2>Market context</h2><div class="subtle" id="marketSummary">Loading market context…</div></div></div>
+      <div id="marketUnavailable" class="empty" hidden></div>
+      <div id="marketContent"><div id="marketStats" class="market-summary"></div><div id="marketTables" class="market-tables"></div></div>
+    </section>
     <section id="queue" class="panel section-anchor">
       <div class="panel-head"><div><div class="eyebrow">Score v3 as a screen · passes = v3 quintile 3–5, or a bank in the cheaper half by earnings yield · tradeable, one listing per company, no funds</div><h2>Research screen</h2><div class="subtle" id="queueSummary">Loading research screen…</div></div>
         <div class="filters">
@@ -396,6 +403,34 @@
     const icClass=value=>value==null?'ic-flat':value>0.02?'ic-pos':value<-0.02?'ic-neg':'ic-flat';
     function evidenceTable(headers,rows){const wrap=document.createElement('div');wrap.className='table-wrap';const table=document.createElement('table');const thead=document.createElement('thead');const hr=document.createElement('tr');headers.forEach(h=>hr.append(text('th',h)));thead.append(hr);const tbody=document.createElement('tbody');for(const row of rows){const tr=document.createElement('tr');row.forEach(cell=>{const td=document.createElement('td');if(cell instanceof Node)td.append(cell);else td.textContent=cell??'—';tr.append(td);});tbody.append(tr);}table.append(thead,tbody);wrap.append(table);return wrap;}
     function evidenceCard(title,subtitle){const card=document.createElement('div');card.className='evidence-card';card.append(text('h3',title));if(subtitle)card.append(text('div',subtitle,'subtle'));return card;}
+    const REGIME_LABELS={uptrend:'Uptrend',downtrend:'Downtrend',correction:'Correction',bear:'Bear market'};
+    const pctText=value=>value==null?'—':`${value>0?'+':''}${number(value)}%`;
+    const plainPct=value=>value==null?'—':`${number(value)}%`;
+    const signClass=value=>value==null?'':value>0?'positive':value<0?'negative':'';
+    function marketStat(label,value,note){const stat=document.createElement('div');stat.className='market-stat';stat.append(text('span',label),text('strong',value));if(note)stat.append(text('div',note,'subtle'));return stat;}
+    function marketBlock(title,headers,rows){const block=document.createElement('div');block.append(text('h3',title),evidenceTable(headers,rows));return block;}
+    async function loadMarket(){
+      const data=await api('/api/market?'+new URLSearchParams({run_id:$('runSelect').value}));
+      $('marketUnavailable').hidden=data.available;$('marketContent').hidden=!data.available;
+      if(!data.available){$('marketUnavailable').textContent=data.message;$('marketSummary').textContent='No market snapshot for this run.';return;}
+      const r=data.regime||{},m=data.markets,vix=data.volatility||{},y=data.yields||{},c=data.credit||{};
+      const below=index=>index?.drawdown_from_high_percent==null?'':`${number(index.drawdown_from_high_percent)}% below its high`;
+      $('marketSummary').textContent=`As of the ${date(data.through_session+'T12:00:00')} close · labels ${r.version} · recorded with the run's cohort so results can be read against these conditions`;
+      $('marketStats').replaceChildren(
+        marketStat('S&P 500',REGIME_LABELS[r.us]||'—',below(m.us)),
+        marketStat('U.S. small caps',REGIME_LABELS[r.us_small]||'—',below(m.us_small)),
+        marketStat('Canada (TSX 60)',REGIME_LABELS[r.canada]||'—',below(m.canada)),
+        marketStat('VIX',vix.value==null?'—':number(vix.value),r.volatility?`${r.volatility} · ${Math.round(vix.one_year_percentile)}th percentile of the year`:''),
+        marketStat('Yield curve',y.curve_10y_minus_3m==null?'—':`${y.curve_10y_minus_3m>0?'+':''}${number(y.curve_10y_minus_3m)} pts`,`10y ${number(y.ten_year?.value)}% · 3m ${number(y.three_month?.value)}%`));
+      const tables=$('marketTables');tables.replaceChildren();
+      const cell=value=>text('span',pctText(value),signClass(value));
+      tables.append(marketBlock('Indexes',['Index','vs 200-day','1M','3M','6M','12M'],['us','us_small','canada'].map(k=>[m[k].name,cell(m[k].percent_vs_sma_200),cell(m[k].return_1M_percent),cell(m[k].return_3M_percent),cell(m[k].return_6M_percent),cell(m[k].return_12M_percent)])));
+      const b=data.breadth||{};const groups=[['all','All tradeable'],['US','U.S.'],['CA','Canada'],['screen','Passing the screen']].filter(([k])=>b[k]);
+      if(groups.length)tables.append(marketBlock("Breadth in this run's tradeable names",['Group','Names','Rising over 6M','Within 10% of high','Median below high'],groups.map(([k,label])=>[label,number(b[k].names),plainPct(b[k].rising_6m_percent),plainPct(b[k].near_high_percent),plainPct(b[k].median_drawdown_from_high_percent)])));
+      tables.append(marketBlock('Risk appetite',['Measure','1M','3M','12M'],[['High-yield bonds minus Treasuries',cell(c.relative_1M_percent),cell(c.relative_3M_percent),cell(c.relative_12M_percent)],['Small minus large caps','—',cell(data.small_minus_large['3M']),cell(data.small_minus_large['12M'])]]));
+      if(data.sectors?.length)tables.append(marketBlock('U.S. sectors by 3-month return',['Sector','3M','12M','Above 200-day'],data.sectors.map(s=>[s.name,cell(s.return_3M_percent),cell(s.return_12M_percent),s.above_sma_200==null?'—':s.above_sma_200?'yes':'no'])));
+      if(data.missing_series?.length)tables.append(text('div',`Missing series: ${data.missing_series.join(', ')}`,'warning'));
+    }
     async function loadEvidence(){
       const data=await api('/api/evidence?'+new URLSearchParams({run_id:$('runSelect').value}));
       $('evidenceUnavailable').hidden=data.available;$('evidenceContent').hidden=!data.available;
@@ -434,11 +469,11 @@
       }catch(error){notify(error.message);}}
     $('refreshButton').addEventListener('click',()=>loadCandidates().catch(error=>notify(error.message))); $('searchFilter').addEventListener('keydown',event=>{if(event.key==='Enter') $('refreshButton').click();});
     $('moonshotApply').addEventListener('click',()=>loadMoonshots().catch(error=>notify(error.message)));$('moonshotSearch').addEventListener('keydown',event=>{if(event.key==='Enter')$('moonshotApply').click();});$('moonshotRows').addEventListener('click',event=>{const row=event.target.closest('tr[data-ticker]');if(row)openMoonshot(row.dataset.ticker);});
-    $('queueApply').addEventListener('click',()=>loadQueue().catch(error=>notify(error.message)));$('queueSearch').addEventListener('keydown',event=>{if(event.key==='Enter')$('queueApply').click();});for(const id of ['queueScreen','queueSort','queueCountry','queueSector'])$(id).addEventListener('change',()=>$('queueApply').click());$('queueMetrics').addEventListener('click',event=>{const card=event.target.closest('[data-screen]');if(!card)return;$('queueScreen').value=card.dataset.screen;$('queueApply').click();});$('queueRows').addEventListener('click',event=>{const track=event.target.closest('button[data-watch]');if(track){addToWatchlist(track.dataset.watch).catch(error=>notify(error.message));return;}const row=event.target.closest('tr[data-ticker]');if(row)openTicker(row.dataset.ticker);});$('runSelect').addEventListener('change',()=>Promise.all([loadQueue(),loadEvidence()]).catch(error=>notify(error.message)));
+    $('queueApply').addEventListener('click',()=>loadQueue().catch(error=>notify(error.message)));$('queueSearch').addEventListener('keydown',event=>{if(event.key==='Enter')$('queueApply').click();});for(const id of ['queueScreen','queueSort','queueCountry','queueSector'])$(id).addEventListener('change',()=>$('queueApply').click());$('queueMetrics').addEventListener('click',event=>{const card=event.target.closest('[data-screen]');if(!card)return;$('queueScreen').value=card.dataset.screen;$('queueApply').click();});$('queueRows').addEventListener('click',event=>{const track=event.target.closest('button[data-watch]');if(track){addToWatchlist(track.dataset.watch).catch(error=>notify(error.message));return;}const row=event.target.closest('tr[data-ticker]');if(row)openTicker(row.dataset.ticker);});$('runSelect').addEventListener('change',()=>Promise.all([loadMarket(),loadQueue(),loadEvidence()]).catch(error=>notify(error.message)));
     $('compareButton').addEventListener('click',loadComparison);$('compareTickers').addEventListener('keydown',event=>{if(event.key==='Enter')loadComparison();});
     $('candidateRows').addEventListener('click',event=>{const track=event.target.closest('button[data-watch]');if(track){addToWatchlist(track.dataset.watch).catch(error=>notify(error.message));return;}const row=event.target.closest('tr[data-ticker]');if(row)openTicker(row.dataset.ticker);});
     $('watchlistSelect').addEventListener('change',renderWatchlist);$('createWatchlist').addEventListener('click',()=>createWatchlist($('watchlistName').value).catch(error=>notify(error.message)));$('watchlistName').addEventListener('keydown',event=>{if(event.key==='Enter')$('createWatchlist').click();});$('addWatchTicker').addEventListener('click',()=>addToWatchlist($('watchTicker').value).catch(error=>notify(error.message)));$('watchTicker').addEventListener('keydown',event=>{if(event.key==='Enter')$('addWatchTicker').click();});$('deleteWatchlist').addEventListener('click',async()=>{const watchlist=activeWatchlist();if(!watchlist||!confirm(`Delete ${watchlist.name}?`))return;try{await api(`/api/watchlists/${encodeURIComponent(watchlist.id)}`,{method:'DELETE'});await loadWatchlists();notify('Watchlist deleted');}catch(error){notify(error.message);}});$('watchlistRows').addEventListener('click',async event=>{const remove=event.target.closest('button[data-remove]');if(remove){event.stopPropagation();const watchlist=activeWatchlist();try{await api(`/api/watchlists/${encodeURIComponent(watchlist.id)}/items/${encodeURIComponent(remove.dataset.remove)}`,{method:'DELETE'});await loadWatchlists(watchlist.id);notify(`${remove.dataset.remove} removed`);}catch(error){notify(error.message);}return;}const row=event.target.closest('tr[data-ticker]');if(row)openTicker(row.dataset.ticker);});$('runSelect').addEventListener('change',()=>Promise.all([loadCandidates(),loadMoonshots(),loadWatchlists()]).catch(error=>notify(error.message)));$('closeDialog').addEventListener('click',()=>$('tickerDialog').close());
-    Promise.all([loadOverview()]).then(()=>Promise.all([loadCandidates(),loadMoonshots(),loadWatchlists()])).catch(error=>notify(error.message)); loadWeekly().catch(error=>notify(error.message)); Promise.all([loadOverview()]).then(()=>Promise.all([loadQueue(),loadEvidence()])).catch(error=>notify(error.message));
+    Promise.all([loadOverview()]).then(()=>Promise.all([loadCandidates(),loadMoonshots(),loadWatchlists()])).catch(error=>notify(error.message)); loadWeekly().catch(error=>notify(error.message)); Promise.all([loadOverview()]).then(()=>Promise.all([loadMarket(),loadQueue(),loadEvidence()])).catch(error=>notify(error.message));
   </script>
 </body>
 </html>

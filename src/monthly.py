@@ -33,6 +33,8 @@ import re
 import tempfile
 from typing import Callable
 
+from src.market_context import describe as describe_market
+
 
 STEP_ORDER = (
     "universe",
@@ -304,6 +306,15 @@ def build_cycle_report(state: dict, resolutions: list[dict] | None = None) -> st
         lines.append(f"| {name} | {record['status']} | {detail[:160]} |")
     if state.get("warnings"):
         lines += ["", "## Warnings", ""] + [f"- {warning}" for warning in state["warnings"]]
+    market = (state["steps"].get("freeze", {}).get("outputs") or {}).get("market")
+    if market:
+        lines += [
+            "",
+            "## Market at freeze",
+            "",
+            f"{describe_market(market)}. Recorded with the cohort so its results can be "
+            "read against these conditions; it changes no score or rank.",
+        ]
     if resolutions:
         lines += [
             "",
@@ -328,6 +339,14 @@ def build_cycle_report(state: dict, resolutions: list[dict] | None = None) -> st
                     f"{_pct(selected.get('win_rate_percent'))} | "
                     f"{_pct(control.get('win_rate_percent'))} |"
                 )
+        frozen_markets = [
+            (entry, (entry.get("summary") or {}).get("market_at_freeze"))
+            for entry in resolutions
+        ]
+        if any(market for _, market in frozen_markets):
+            lines += ["", "Market when each baseline was frozen:", ""]
+            for entry, market in frozen_markets:
+                lines.append(f"- {entry['kind']} `{entry['run_id']}`: {describe_market(market)}")
         head_to_head = [
             (entry, horizon, (entry.get("summary") or {}).get(horizon, {}).get("head_to_head"))
             for entry in resolutions for horizon in entry.get("horizons", [])

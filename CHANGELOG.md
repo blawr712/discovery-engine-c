@@ -244,6 +244,25 @@
 - Showed each reviewed name's verdict in the dashboard's research screen,
   linked to its card in the report (`/ai-review/RUN_ID`); the screen's
   order and filters are unchanged
+- Added market context (`src/market_context.py`, `market-context-v1`): index
+  trend and drawdown for SPY, IWM and XIU.TO, the VIX, Treasury yields and the
+  curve, high-yield bonds against Treasuries, sector returns, and breadth in
+  the run's own tradeable names. All of it is read from the existing price
+  source as of the last closed session at a run's anchor
+- Added fixed `market-regime-v1` labels (uptrend, downtrend, correction and
+  bear per index; VIX low, normal or high; size leadership), pre-registered
+  before any cohort was read against them
+- Froze a market summary into every new research cohort (`market_context`,
+  outside the baseline ID) and carried it into resolutions
+  (`market_context_at_freeze`) and the monthly report; a missing series never
+  blocks a freeze
+- Added `--market-context RUN_ID` and a Market panel on the dashboard
+  (`/api/market`)
+- Added `--regime-study RUN_ID` (`src/regime_study.py`), which groups a
+  backtest's monthly ICs by the regime at each month-end and by what the
+  market did next. v3's edge holds in every starting state but roughly
+  doubles when the market falls next, so forward results are read against
+  the market path
 - Taught the resolver about baseline kinds, reading each baseline's own
   cohort split so Moonshot and research cohorts stay separate; added
   `--baseline moonshot|research|all`

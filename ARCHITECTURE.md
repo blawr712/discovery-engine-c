@@ -168,6 +168,16 @@ its rank correlation with realized excess returns and its quintile ladder on
 the names it scored, and a head-to-head on the names all of them scored, so a
 coverage difference cannot pass for a difference in skill.
 
+Market context (`src/market_context.py`, `--market-context`): describe the
+market at a run's anchor from daily closes the price source already serves:
+index trend and drawdown, the VIX, Treasury yields, a credit proxy, sector
+returns, and breadth in the run's own names. Fixed `market-regime-v1` labels
+summarise it. The research freeze stores the summary in the cohort, outside
+its ID, and resolutions and the monthly report carry it forward. It never
+feeds a score, filter or timing rule. `src/regime_study.py`
+(`--regime-study`) applies the same labels to a backtest's month-ends and
+groups the monthly ICs by them.
+
 Monthly Cycle (`src/monthly.py`, `--monthly`): run the universe rebuild,
 discovery, indexing, Moonshot collection and calibration, research-baseline
 freeze, and resolution of newly matured baselines as one labelled cycle. Each

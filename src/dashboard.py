@@ -350,6 +350,20 @@ class DashboardStore:
             "limitations": document.get("limitations", []),
         }
 
+    def market_context(self, run_id: str | None = None) -> dict:
+        """The market snapshot exported for a run (``--market-context``)."""
+        run_id = run_id or self.overview()["latest_run_id"]
+        document = self._export_document("market_context", run_id)
+        if document is None:
+            return {
+                "available": False, "run_id": run_id,
+                "message": (
+                    "No market snapshot for this run. Cohorts frozen from November 2026 "
+                    f"record one; for older runs use: python main.py --market-context {run_id}"
+                ),
+            }
+        return {"available": True, "run_id": run_id, **document}
+
     def _latest_backtest(self) -> tuple[str | None, dict | None]:
         directory = self.moonshot_store.artifact_directory
         candidates = sorted(
@@ -679,6 +693,8 @@ def create_dashboard_server(
                     ))
                 elif parsed.path == "/api/evidence":
                     self._json(200, store.evidence(run_id=_one(query, "run_id")))
+                elif parsed.path == "/api/market":
+                    self._json(200, store.market_context(run_id=_one(query, "run_id")))
                 elif parsed.path == "/api/weekly":
                     self._json(200, store.weekly_report())
                 elif parsed.path == "/api/compare":
