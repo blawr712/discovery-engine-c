@@ -237,6 +237,14 @@ def parse_args(arguments: Sequence[str] | None = None) -> argparse.Namespace:
         ),
     )
     parser.add_argument(
+        "--size-band",
+        choices=("small", "mid", "large"),
+        help=(
+            "for --backtest-run or --size-study: the market-cap band to replay "
+            "(small is the live universe, $10M-$1B; mid $1B-$10B; large above $10B)"
+        ),
+    )
+    parser.add_argument(
         "--no-liquidity-floor",
         action="store_true",
         help="for --backtest-run: a control that keeps names below the liquidity floor",
@@ -336,6 +344,10 @@ def parse_args(arguments: Sequence[str] | None = None) -> argparse.Namespace:
         parser.error("--no-liquidity-floor requires --backtest-run")
     if args.static_universe and args.backtest_run is None:
         parser.error("--static-universe requires --backtest-run")
+    if args.size_band and args.backtest_run is None and getattr(args, "size_study", None) is None:
+        parser.error("--size-band requires --backtest-run or --size-study")
+    if args.size_band and args.size_band != "small" and args.static_universe:
+        parser.error("--size-band needs the point-in-time universe; drop --static-universe")
     if args.with_fundamentals and args.backtest_run is None:
         parser.error("--with-fundamentals requires --backtest-run")
     if args.with_insiders and args.backtest_run is None:

@@ -663,3 +663,41 @@ class LiquidityFloorTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             paths = export_backtest(analysis, Path(directory))
         self.assertIn("_no_liquidity_floor", paths["backtest_json_path"])
+
+
+class SizeBandTests(unittest.TestCase):
+    """Bigger bands replay the same rows with a different market-cap window."""
+
+    def test_large_band_keeps_only_the_months_a_name_was_large(self):
+        from src.backtest import SIZE_BANDS
+
+        universe, histories, benchmarks = _synthetic_universe(ticker_count=25)
+        grower = histories["T24"].copy()
+        grower["Close"] = np.linspace(1.0, 30.0, len(grower))
+        histories["T24"] = grower
+        # Worth 30B at the end of its series: large for its last two thirds.
+        universe[24] = {**universe[24], "market_cap": 3e10, "source_status": "FILTERED"}
+        analysis = build_backtest(
+            universe, histories, benchmarks, {"US": "SPY"}, "RUN1",
+            config={**CONFIG, "point_in_time_universe": True, "size_band": "large",
+                    "minimum_cross_section": 2},
+        )
+        frame = analysis["_observations"]
+        self.assertEqual(set(frame["ticker"]), {"T24"})
+        self.assertTrue((frame["universe_market_cap"] >= SIZE_BANDS["large"][0]).all())
+        self.assertEqual(analysis["size_band"], "large")
+        self.assertEqual(analysis["market_cap_band"], {"minimum": 1e10, "maximum": None})
+        with tempfile.TemporaryDirectory() as directory:
+            paths = export_backtest(analysis, Path(directory))
+        self.assertTrue(paths["backtest_json_path"].endswith("backtest_RUN1_large.json"))
+
+    def test_band_config_is_validated(self):
+        from src.backtest import _validated_config, market_cap_band
+
+        self.assertEqual(_validated_config(None)["size_band"], "small")
+        self.assertEqual(market_cap_band(_validated_config({"size_band": "mid"})), (1e9, 1e10))
+        self.assertEqual(market_cap_band(_validated_config({"size_band": "large"}))[1], float("inf"))
+        with self.assertRaises(ValueError):
+            _validated_config({"size_band": "huge"})
+        with self.assertRaises(ValueError):
+            _validated_config({"size_band": "mid", "point_in_time_universe": False})

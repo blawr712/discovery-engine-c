@@ -1576,6 +1576,77 @@ label. It is descriptive, and its groups are small.
 - **No timing rule is planned.** One would need its own pre-registered
   forward test.
 
+## 2026-11-04: Mid and large caps, rules fixed before testing
+
+**Question.** Can the engine find winning mid caps ($1B to $10B) and large
+caps (above $10B)? The goal is to find and own them, so the benchmark is SPY,
+not their own size group.
+
+**Why now.** The live universe stops at $1B, so names like AMD and Micron were
+never scored. The Oct 19 run already records 2,322 U.S. names above $1B,
+filtered out only for size, and the point-in-time backtest can replay them in
+their own band (`--size-band mid|large`). That gives ten years of evidence
+now, not after a forward test. Canada is effectively absent: 13 names, because
+the Canadian universe is built small.
+
+**Fixed in advance, before any mid or large result was seen.**
+- **Data.**
+  - One backtest per band from run 20261019T223433Z-f13f71e5, with
+    fundamentals and insiders.
+  - Same point-in-time universe and liquidity floor as the small-cap
+    backtest.
+  - Each month's observations must sit in the band by that month's market
+    cap.
+  - Excess return is measured against each name's country benchmark, so
+    SPY for nearly all of them.
+- **Windows and rule.**
+  - Fit window: before 2022-01. Holdout: from 2022-01.
+  - Primary horizon 1Y; 6M and 3M are reported.
+  - Newey-West lags of 11, 5 and 2.
+  - A score or signal **separates** if its mean IC has the same sign in both
+    windows with |t| at least 2 in each. It is **suggestive** with |t| at
+    least 2 in one window only. These are the same rules as
+    `src/screen_research.py`.
+- **Q1, v3 as it is.** Does `score_v3`, scored inside the band, separate?
+  There is no re-weighting and no band-specific filters.
+- **Q2, the improvement hypothesis**, from AMD and Micron (2026-11-03 case
+  study).
+  - `improvement-v1` is the equal-weight mean of signed percentile ranks,
+    within each month, of four signals, each higher-is-better:
+    - `pit_revenue_growth_ttm`
+    - `pit_revenue_acceleration`
+    - `pit_gross_margin_change`
+    - `v2_momentum_long`
+  - A name missing an input is scored on the rest, and a name with no inputs
+    is left out.
+  - It is defined now, from two hand-picked winners, so only this one
+    version is tested. A variant would be a new hypothesis tested on the
+    holdout only.
+- **Q3, single signals.** Every signal in the screen-research list is scanned
+  with the same rule. About 40 signals are tested in each band, so a
+  suggestive result is a lead, not a finding.
+- **Winner capture,** reported for Q1 and Q2 because the goal is owning
+  winners. For each score quintile it gives:
+  - the share of names whose 1Y excess return lands in the top 10% of that
+    month's band, against a base rate of 10%;
+  - median 1Y excess and win rate against SPY;
+  - the same figures for the top 25 by score, per window.
+- **What passes.** A band gets its own screen, with frozen forward cohorts
+  and a dashboard view, only if all three hold:
+  - its candidate score separates at 1Y;
+  - its top quintile beats its bottom quintile on median 1Y excess in both
+    windows;
+  - its top quintile's winner share is above 10% in both windows.
+
+  If both v3 and `improvement-v1` pass, the one with the higher holdout t is
+  the candidate. The other is reported and not combined, since combining
+  would be a third hypothesis. If neither passes, there is no mid or
+  large-cap screen, and that is recorded as the answer.
+- **Survivorship.** Large companies rarely fail, but acquired ones are
+  missing, and acquisitions usually end at a premium. The bias is smaller
+  than in small caps and probably pushes the other way. It is noted, not
+  corrected.
+
 ## Standing caveats that gate any promotion to "official"
 
 - **Survivorship.** The backtest's universe is chosen point in time from

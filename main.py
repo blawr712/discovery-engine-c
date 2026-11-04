@@ -237,6 +237,7 @@ def main(arguments=None):
             with_insiders=args.with_insiders,
             static_universe=args.static_universe,
             no_liquidity_floor=args.no_liquidity_floor,
+            size_band=args.size_band,
         )
         return
     if args.freeze_research_baseline:
@@ -2214,11 +2215,14 @@ def backtest_saved_run(
     with_insiders: bool = False,
     static_universe: bool = False,
     no_liquidity_floor: bool = False,
+    size_band: str | None = None,
 ) -> None:
     """Replay technical scoring point-in-time for a completed run's universe."""
     overrides = {"point_in_time_universe": False} if static_universe else {}
     if no_liquidity_floor:
         overrides["minimum_average_dollar_volume"] = 0
+    if size_band:
+        overrides["size_band"] = size_band
     period = str(BACKTEST_CONFIG.get("price_history_period", "10y"))
     ttl_hours = float(BACKTEST_CONFIG.get("price_history_ttl_hours", 168))
     fundamental_settings = BACKTEST_CONFIG.get("sec_fundamentals", {})
@@ -2234,7 +2238,8 @@ def backtest_saved_run(
         if limit is not None:
             universe = universe[:limit]
         source = build_market_data_source(price_history_ttl_hours=ttl_hours)
-        print(f"Backtest universe: {len(universe)} tickers from run {run_id}")
+        print(f"Backtest universe: {len(universe)} tickers from run {run_id}"
+              + (f" (size band: {size_band})" if size_band else ""))
         print(f"Price history period: {period}")
         histories, benchmark_histories, errors = collect_price_histories(
             universe,

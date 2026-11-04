@@ -119,6 +119,23 @@ LIMITATIONS = (
 )
 
 
+# Market-cap bands a backtest can replay. "small" is the live universe's band
+# and the default; the others measure the same signals on bigger companies,
+# which the live run filters out but still records. A band's maximum of None
+# has no upper limit.
+SIZE_BANDS = {
+    "small": (MIN_MARKET_CAP, MAX_MARKET_CAP),
+    "mid": (1_000_000_000, 10_000_000_000),
+    "large": (10_000_000_000, None),
+}
+
+
+def market_cap_band(config: dict) -> tuple[float, float]:
+    """The (minimum, maximum) market cap a config's observations must sit in."""
+    minimum, maximum = SIZE_BANDS[config["size_band"]]
+    return float(minimum), float("inf") if maximum is None else float(maximum)
+
+
 # Run rows filtered only for size are still-listed operating companies, which
 # a point-in-time universe has to consider at every historical date.
 SIZE_FILTER_REASONS = ("Above maximum market cap", "Below minimum market cap")
@@ -379,6 +396,7 @@ def build_backtest(
             if config["split_adjust_shares"] else SplitHistory()
         )
         point_in_time = bool(config["point_in_time_universe"])
+        band_minimum, band_maximum = market_cap_band(config)
         unit_factor = (
             _share_unit_factor(fundamental_history, history, splits, row["market_cap"])
             if point_in_time else 1.0
@@ -465,7 +483,7 @@ def build_backtest(
                 observation["universe_market_cap"] = universe_cap
                 observation["universe_cap_basis"] = cap_basis
                 if universe_cap is None or not (
-                    MIN_MARKET_CAP <= universe_cap <= MAX_MARKET_CAP
+                    band_minimum <= universe_cap <= band_maximum
                 ):
                     universe_stats["outside_band"] += 1
                     continue
@@ -532,6 +550,8 @@ def build_backtest(
         "limit": limit,
         "split_adjust_shares": bool(config["split_adjust_shares"]),
         "point_in_time_universe": bool(config["point_in_time_universe"]),
+        "size_band": config["size_band"],
+        "market_cap_band": dict(zip(("minimum", "maximum"), SIZE_BANDS[config["size_band"]])),
         "minimum_average_dollar_volume": float(config["minimum_average_dollar_volume"]),
         "universe_band": dict(sorted(universe_stats.items())) or None,
         "config": config,
@@ -585,6 +605,9 @@ def export_backtest(
         stem = f"{stem}_static_universe"
     if analysis.get("minimum_average_dollar_volume") == 0:
         stem = f"{stem}_no_liquidity_floor"
+    # Other size bands are separate studies, never the live band's result.
+    if analysis.get("size_band", "small") != "small":
+        stem = f"{stem}_{analysis['size_band']}"
 
     json_path = output_directory / f"backtest_{stem}.json"
     periods_path = output_directory / f"backtest_periods_{stem}.csv"
@@ -1263,6 +1286,13 @@ def _validated_config(config: dict | None) -> dict:
     # Names below this 30-day average dollar volume are not tradeable
     # research candidates; 0 turns the floor off, as a control.
     merged.setdefault("minimum_average_dollar_volume", MINIMUM_AVERAGE_DOLLAR_VOLUME)
+    # Which market-cap band each month's observations must sit in; see
+    # SIZE_BANDS. Only meaningful with point_in_time_universe.
+    merged.setdefault("size_band", "small")
+    if merged["size_band"] not in SIZE_BANDS:
+        raise ValueError(f"Backtest size_band must be one of {sorted(SIZE_BANDS)}.")
+    if merged["size_band"] != "small" and not merged["point_in_time_universe"]:
+        raise ValueError("A size band other than small needs the point-in-time universe.")
     merged.setdefault("top_n", [10, 25, 50, 100])
     merged.setdefault("quantiles", 5)
     merged.setdefault("minimum_cross_section", 50)
