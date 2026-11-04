@@ -691,6 +691,31 @@ class SizeBandTests(unittest.TestCase):
             paths = export_backtest(analysis, Path(directory))
         self.assertTrue(paths["backtest_json_path"].endswith("backtest_RUN1_large.json"))
 
+    def test_as_of_scores_one_date_with_the_replay_code(self):
+        universe, histories, benchmarks = _synthetic_universe(ticker_count=25)
+        full = build_backtest(
+            universe, histories, benchmarks, {"US": "SPY"}, "RUN1", config=CONFIG,
+        )["_observations"]
+        month_end = full[full["period"] == sorted(set(full["period"]))[-3]]
+        target = pd.Timestamp(month_end["date"].iloc[0])
+        single = build_backtest(
+            universe, histories, benchmarks, {"US": "SPY"}, "RUN1",
+            config={**CONFIG, "as_of": target.date().isoformat()},
+        )["_observations"]
+        self.assertEqual(set(single["date"]), {target.date().isoformat()})
+        merged = month_end.set_index("ticker").join(
+            single.set_index("ticker"), rsuffix="_as_of",
+        )
+        for column in ("score_v2", "v2_momentum_long", "excess_1M"):
+            self.assertTrue(np.allclose(merged[column], merged[f"{column}_as_of"]), column)
+        # Saturday after a Friday session still scores that Friday.
+        friday = [day for day in _calendar(700)[600:650] if day.dayofweek == 4][0]
+        weekend = build_backtest(
+            universe, histories, benchmarks, {"US": "SPY"}, "RUN1",
+            config={**CONFIG, "as_of": (friday + pd.Timedelta(days=1)).date().isoformat()},
+        )["_observations"]
+        self.assertEqual(set(weekend["date"]), {friday.date().isoformat()})
+
     def test_band_config_is_validated(self):
         from src.backtest import _validated_config, market_cap_band
 

@@ -62,6 +62,7 @@ LIMITATIONS = (
 BASELINE_KINDS = {
     "moonshot": ("moonshot_forward_baseline", "--calibrate-moonshot"),
     "research": ("research_forward_baseline", "--freeze-research-baseline"),
+    "large_cap": ("large_cap_forward_baseline", "--freeze-large-caps"),
 }
 
 
@@ -322,9 +323,9 @@ def _resolve_horizon(
 
 
 def _cohorts_from(baseline: dict, config: dict | None) -> dict:
-    """Prefer the cohort split a baseline declares over the global default."""
+    """Prefer the cohort split and scores a baseline declares over the defaults."""
     merged = dict(config or {})
-    for field in ("selected_classifications", "control_classifications"):
+    for field in ("selected_classifications", "control_classifications", "compared_scores"):
         declared = baseline.get(field)
         if declared:
             merged[field] = list(declared)

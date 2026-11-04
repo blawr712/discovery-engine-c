@@ -144,6 +144,21 @@ separate, how often each quintile holds the band's biggest winners, and a
 single-signal scan. It writes `size_study_RUN_ID_BAND.json` and `.md`. On the
 first test neither band passed, so the live universe stays below $1B.
 
+Large caps are instead tracked forward. Each monthly cycle runs:
+
+```powershell
+python main.py --freeze-large-caps RUN_ID
+```
+
+This scores every tradeable company above $10B in the run on its last closed
+session, using the backtest's own code. It ranks them by `improvement-v1`
+(revenue growth, revenue acceleration, gross-margin change and 12-month
+momentum) and freezes the result as a `large_cap` forward baseline, with v3
+beside it. `data/exports/large_cap_cohort_RUN_ID.md` lists the top 25.
+`--resolve-baselines RUN_ID --baseline large_cap` measures the cohort against
+SPY. The judging rule is in DECISIONS.md (2026-11-04); the first decision is
+around April 2028. The top 25 is a list to research, not a recommendation.
+
 Live runs keep insider signals current. The SEC's quarterly insider data
 sets are published months late, so each tradeable U.S. company's own Form 4
 filings made since the last published quarter are read from EDGAR, cached for
@@ -609,7 +624,7 @@ python main.py --monthly
 That one command rebuilds both universes, runs discovery over the full
 universe, indexes the run, collects Moonshot market-risk evidence, calibrates
 Moonshot, freezes the Score v3 research queue as a forward baseline with a
-snapshot of market conditions, and
+snapshot of market conditions, freezes the large-cap cohort, and
 resolves every earlier baseline with a horizon that has matured since it was
 last measured. It writes `data/exports/monthly_cycle_<cycle>.md` with what each
 step did and the selected-versus-control outcome of each newly matured horizon.

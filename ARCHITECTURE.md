@@ -180,7 +180,7 @@ groups the monthly ICs by them.
 
 Monthly Cycle (`src/monthly.py`, `--monthly`): run the universe rebuild,
 discovery, indexing, Moonshot collection and calibration, research-baseline
-freeze, and resolution of newly matured baselines as one labelled cycle. Each
+freeze, large-cap cohort freeze, and resolution of newly matured baselines as one labelled cycle. Each
 step's outcome is persisted, so a rerun continues an interrupted cycle without
 repeating finished work; steps run only once their dependencies are done, and
 independent steps continue past a failure. The cycle label is mixed into the
@@ -215,7 +215,11 @@ so the universe is not defined by today's market caps; off is the
 `--static-universe` control. `size_band` (`--size-band mid|large`) moves
 that band to $1B-$10B or above $10B, so names filtered today for being too
 big are replayed in their own band; `src/size_study.py` (`--size-study`)
-applies the pre-registered mid/large-cap rules to the result. Observations
+applies the pre-registered mid/large-cap rules to the result. The `as_of`
+setting scores a single date instead of every month-end;
+`src/large_cap_cohort.py` (`--freeze-large-caps`) uses it to score each run's
+companies above $10B exactly as the backtest did, and freezes them as a
+`large_cap` baseline for the shared resolver. Observations
 below the liquidity floor are
 dropped as well (`src/liquidity.py`), matching live research, where shadow
 models rank only tradeable names and the research queue puts the rest last.

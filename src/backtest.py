@@ -349,7 +349,10 @@ def build_backtest(
         benchmark_frames[ticker] = normalized
         calendars[ticker] = normalized.index
 
-    periods = _rebalance_periods(calendars)
+    periods = (
+        _as_of_period(calendars, config["as_of"]) if config.get("as_of")
+        else _rebalance_periods(calendars)
+    )
     observations: list[dict] = []
     usable_tickers: set[str] = set()
     skipped: dict[str, int] = {
@@ -1191,6 +1194,24 @@ def _rebalance_periods(
     return [(label, by_label[label]) for label in sorted(by_label)]
 
 
+def _as_of_period(
+    calendars: dict[str, pd.DatetimeIndex],
+    as_of: str,
+) -> list[tuple[str, dict[str, pd.Timestamp]]]:
+    """One period at the last session on or before ``as_of``, per benchmark.
+
+    Scores a single date with the same code as the month-end replay, which is
+    how a forward cohort is scored exactly as its backtest was.
+    """
+    target = pd.Timestamp(as_of).normalize()
+    dates = {}
+    for ticker, calendar in calendars.items():
+        sessions = calendar[calendar <= target]
+        if len(sessions):
+            dates[ticker] = pd.Timestamp(sessions[-1])
+    return [(target.date().isoformat(), dates)] if dates else []
+
+
 def _same_currency(reporting: object, listing: object) -> bool:
     """True when statements and prices share a currency (listings default to USD)."""
     reporting = str(reporting or "").upper()
@@ -1289,6 +1310,8 @@ def _validated_config(config: dict | None) -> dict:
     # Which market-cap band each month's observations must sit in; see
     # SIZE_BANDS. Only meaningful with point_in_time_universe.
     merged.setdefault("size_band", "small")
+    # A single date to score instead of every month-end; None replays them all.
+    merged.setdefault("as_of", None)
     if merged["size_band"] not in SIZE_BANDS:
         raise ValueError(f"Backtest size_band must be one of {sorted(SIZE_BANDS)}.")
     if merged["size_band"] != "small" and not merged["point_in_time_universe"]:

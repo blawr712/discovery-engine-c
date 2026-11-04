@@ -41,6 +41,7 @@ class MonthlyWiringTests(unittest.TestCase):
             mock.patch.object(main, "analyze_moonshot_run", side_effect=record("moonshot")),
             mock.patch.object(main, "calibrate_saved_moonshot", side_effect=record("calibrate")),
             mock.patch.object(main, "freeze_saved_research_baseline", side_effect=record("freeze")),
+            mock.patch.object(main, "freeze_large_cap_cohort", side_effect=self._large_caps),
             mock.patch.object(main, "resolve_saved_baseline", side_effect=record("resolve")),
             mock.patch.object(main, "build_market_data_source", return_value=object()),
         ]
@@ -51,6 +52,13 @@ class MonthlyWiringTests(unittest.TestCase):
     def tearDown(self):
         self.temporary.cleanup()
 
+    def _large_caps(self, run_id, limit=None):
+        self.calls.append(("large_caps", (run_id,), {"limit": limit}))
+        return {"candidate_count": 2, "candidates": [
+            {"ticker": "BIG", "classification": "improvement_top_25"},
+            {"ticker": "HUGE", "classification": "improvement_quintile_1"},
+        ]}
+
     def _discovery(self, cycle=None, **_):
         self.calls.append(("discovery", (), {"cycle": cycle}))
         return RUN_ID
@@ -59,7 +67,7 @@ class MonthlyWiringTests(unittest.TestCase):
         main.run_monthly(cycle="2026-11", skip_universe=True)
 
         names = [name for name, _, _ in self.calls]
-        self.assertEqual(names, ["discovery", "index", "moonshot", "calibrate", "freeze"])
+        self.assertEqual(names, ["discovery", "index", "moonshot", "calibrate", "freeze", "large_caps"])
         # The cycle label reaches the run, so its fingerprint is this cycle's.
         self.assertEqual(self.calls[0][2]["cycle"], "2026-11")
         self.assertEqual(self.calls[1][1], (RUN_ID,))

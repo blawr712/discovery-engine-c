@@ -243,6 +243,9 @@ def main(arguments=None):
     if args.freeze_research_baseline:
         freeze_saved_research_baseline(args.freeze_research_baseline)
         return
+    if args.freeze_large_caps:
+        freeze_large_cap_cohort(args.freeze_large_caps)
+        return
     if args.market_context:
         market_context_command(args.market_context)
         return
@@ -674,6 +677,25 @@ def run_monthly(
             "market": market,
         }
 
+    def large_cap_step(context):
+        from src import large_cap_cohort
+
+        if large_cap_cohort.existing_baseline(OUTPUT_DIR, context.run_id):
+            return {"detail": "large-cap cohort already frozen"}
+        try:
+            baseline = freeze_large_cap_cohort(context.run_id, limit=rehearsal_size)
+        except SystemExit as error:
+            # A rehearsal samples a few names per country and may hold no
+            # company above $10B; a real cycle always does.
+            if rehearsal_size is not None and "No large caps" in str(error):
+                return {"detail": "no large caps in the rehearsal sample"}
+            raise
+        top = [row["ticker"] for row in large_cap_cohort.top_names(baseline)]
+        return {
+            "detail": f"{baseline['candidate_count']} large caps frozen; top 5 {', '.join(top[:5])}",
+            "top": top,
+        }
+
     def resolve_step(context):
         due = due_baselines(OUTPUT_DIR, context.now)
         if not due:
@@ -711,6 +733,7 @@ def run_monthly(
                     "moonshot": moonshot_step,
                     "calibrate": calibrate_step,
                     "freeze": freeze_step,
+                    "large_caps": large_cap_step,
                     "resolve": resolve_step,
                 },
                 state_directory,
@@ -1459,6 +1482,113 @@ def freeze_saved_research_baseline(run_id: str) -> None:
     print(f"Baseline JSON saved to: {artifacts['research_baseline_json_path']}")
     print(f"Baseline CSV saved to: {artifacts['research_baseline_csv_path']}")
     print(f"Manifest updated: {manifest_path}")
+
+
+def freeze_large_cap_cohort(run_id: str, limit: int | None = None) -> dict:
+    """Score a run's companies above $10B as the backtest did, and freeze them.
+
+    The live screen stops at $1B, so these rows were filtered for size and
+    never scored. They are priced, read from SEC filings and insider data,
+    and scored on the run's last closed session by the backtest's own code
+    (``as_of``, size band large), so the forward test measures exactly the
+    definition that was backtested.
+    """
+    from src import large_cap_cohort as lc
+
+    if lc.existing_baseline(OUTPUT_DIR, run_id):
+        raise SystemExit(
+            f"A large-cap cohort is already frozen for run {run_id}; cohorts are immutable."
+        )
+    fundamental_settings = BACKTEST_CONFIG.get("sec_fundamentals", {})
+    try:
+        manifest, results = load_saved_run(RUN_DIR, run_id)
+        baseline_as_of = str(manifest["completed_at"])
+        session = market_context.last_session(
+            datetime.fromisoformat(baseline_as_of.replace("Z", "+00:00"))
+        )
+        universe = build_backtest_universe(lc.candidate_rows(results), {"size_band": lc.BAND})
+        if limit is not None:
+            universe = universe[:limit]
+        if not universe:
+            raise SystemExit(f"No large caps to score in run {run_id}.")
+        print(f"Large-cap cohort for run {run_id}: {len(universe)} companies above "
+              f"${lc.MINIMUM_PROVIDER_MARKET_CAP / 1e9:.0f}B to price; scored on {session}")
+        source = build_market_data_source(price_history_ttl_hours=lc.PRICE_TTL_HOURS)
+        histories, benchmark_histories, errors = collect_price_histories(
+            universe, BENCHMARKS, source, period=lc.PRICE_PERIOD,
+            max_workers=PRICE_CONCURRENT_DOWNLOADS, progress_callback=print_progress,
+        )
+        sec_source = build_sec_xbrl_source(required=False)
+        fundamental_histories, fundamental_stats = None, None
+        if sec_source is not None:
+            fundamental_histories, fundamental_errors, fundamental_stats = (
+                collect_fundamental_histories(
+                    universe, sec_source,
+                    max_workers=int(fundamental_settings.get("collection_workers", 2)),
+                    progress_callback=print_progress,
+                    config={"maximum_report_age_days": int(
+                        fundamental_settings.get("maximum_report_age_days", 400)
+                    )},
+                )
+            )
+            errors.update({f"{t} (SEC)": m for t, m in fundamental_errors.items()})
+        config = {"size_band": lc.BAND, "as_of": session.isoformat()}
+
+        def score(insiders=None):
+            return build_backtest(
+                universe, histories, benchmark_histories, BENCHMARKS, run_id,
+                config=config, collection_errors=errors,
+                fundamental_histories=fundamental_histories,
+                fundamental_stats=fundamental_stats, insider_histories=insiders,
+            )
+
+        # Insider filings are read only for names inside the band, which the
+        # first pass finds; recent Form 4s are slow to read for large caps.
+        in_band = sorted(set(score()["_observations"].get("ticker", [])))
+        insider_histories = None
+        if in_band and sec_source is not None and INSIDERS_CONFIG.get("live_collection_enabled", True):
+            insider_source = build_sec_insider_source(required=False)
+            if insider_source is not None:
+                lookup, _ = build_live_insider_lookup(
+                    insider_source, sec_source.cik_for, live_insider_start_quarter(),
+                )
+                lookup.prefetch(in_band, progress=print_progress)
+                insider_histories = {
+                    ticker: history for ticker in in_band
+                    if (history := lookup(ticker)) is not None and history.has_data
+                }
+                print_insider_supplement(lookup)
+        analysis = score(insider_histories)
+        frame = analysis["_observations"]
+        if frame.empty:
+            raise SystemExit(f"No large caps were inside the band on {session} in run {run_id}.")
+        coverage = {
+            "priced": len(histories),
+            "price_errors": sum(1 for key in errors if not key.endswith("(SEC)")),
+            "in_band_and_tradeable": int(len(frame)),
+            "with_fundamentals": len(fundamental_histories or {}),
+            "with_insiders": len(insider_histories or {}),
+            "below_liquidity_floor": (analysis.get("universe_band") or {}).get("below_liquidity_floor", 0),
+        }
+        baseline = lc.build_large_cap_baseline(
+            frame, results, run_id, baseline_as_of,
+            market_context=_frozen_market_context(run_id), coverage=coverage,
+        )
+        artifacts = lc.export_large_cap_baseline(baseline, OUTPUT_DIR)
+    except FileExistsError as error:
+        raise SystemExit(str(error)) from error
+    except (FileNotFoundError, OSError, TypeError, ValueError, KeyError) as error:
+        raise SystemExit(f"Unable to freeze the large-cap cohort: {error}") from error
+
+    print(f"Large-cap cohort frozen for run {run_id} ({baseline['model_version']}), "
+          f"scored on {baseline['signal_date']}")
+    print(f"Baseline ID: {baseline['baseline_id'][:16]}")
+    print("Coverage: " + ", ".join(f"{k} {v}" for k, v in coverage.items()))
+    for name, count in baseline["cohort_counts"].items():
+        print(f"  {name}: {count}")
+    print("Top 10: " + ", ".join(row["ticker"] for row in lc.top_names(baseline)[:10]))
+    print(f"Cohort report: {artifacts['large_cap_cohort_markdown_path']}")
+    return baseline
 
 
 def resolve_saved_baseline(

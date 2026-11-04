@@ -73,7 +73,7 @@ class RunCycleTests(unittest.TestCase):
         ran = [name for name, _ in calls]
         self.assertEqual(ran, ["universe", "discovery", "resolve"])
         self.assertEqual(state["status"], "completed_with_failures")
-        for name in ("index", "moonshot", "freeze", "calibrate"):
+        for name in ("index", "moonshot", "freeze", "calibrate", "large_caps"):
             self.assertEqual(state["steps"][name]["status"], "blocked")
         self.assertEqual(state["steps"]["discovery"]["detail"], "discovery broke")
 
@@ -88,6 +88,19 @@ class RunCycleTests(unittest.TestCase):
         self.assertEqual(state["steps"]["calibrate"]["status"], "blocked")
         self.assertEqual(state["steps"]["freeze"]["status"], "done")
         self.assertEqual(state["steps"]["resolve"]["status"], "done")
+
+    def test_a_cycle_saved_before_a_step_existed_runs_it(self):
+        calls = []
+        run_cycle("2026-11", _steps(calls, fail=("freeze",)), self.root, clock=Clock(), log=lambda _: None)
+        path = self.root / "2026-11.json"
+        saved = json.loads(path.read_text("utf-8"))
+        del saved["steps"]["large_caps"]
+        path.write_text(json.dumps(saved), encoding="utf-8")
+
+        calls = []
+        state = run_cycle("2026-11", _steps(calls), self.root, clock=Clock(), log=lambda _: None)
+        self.assertEqual([name for name, _ in calls], ["freeze", "large_caps"])
+        self.assertEqual(state["status"], "completed")
 
     def test_rerun_continues_from_where_it_stopped(self):
         first = []
@@ -157,7 +170,9 @@ class RunCycleTests(unittest.TestCase):
 
         calls = []
         state = run_cycle("2026-11", _steps(calls), self.root, clock=Clock(), log=lambda _: None)
-        self.assertEqual([name for name, _ in calls], ["moonshot", "calibrate", "freeze", "resolve"])
+        self.assertEqual(
+            [name for name, _ in calls], ["moonshot", "calibrate", "freeze", "large_caps", "resolve"],
+        )
         self.assertEqual(state["status"], "completed")
 
     def test_live_lock_refuses_a_second_runner(self):

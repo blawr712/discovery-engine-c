@@ -71,6 +71,12 @@ def parse_args(arguments: Sequence[str] | None = None) -> argparse.Namespace:
         help="freeze a completed run's research queue as a forward-test cohort",
     )
     selection.add_argument(
+        "--freeze-large-caps",
+        metavar="RUN_ID",
+        help="score a run's companies above $10B with the backtest's code and "
+        "freeze a large-cap forward cohort (top 25 by improvement-v1)",
+    )
+    selection.add_argument(
         "--market-context",
         metavar="RUN_ID",
         help="measure and export market conditions at a completed run's anchor "
@@ -275,7 +281,7 @@ def parse_args(arguments: Sequence[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument(
         "--baseline",
-        choices=["moonshot", "research", "all"],
+        choices=["moonshot", "research", "large_cap", "all"],
         default="all",
         help="which frozen baseline --resolve-baselines should measure",
     )

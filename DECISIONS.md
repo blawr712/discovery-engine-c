@@ -1690,6 +1690,56 @@ forward test, since both windows have now been used. For the goal of owning
 large-cap winners, SPY is the bar, and in this backtest none of the engine's
 signals beat simply owning it.
 
+## 2026-11-04: Large-cap forward test, rules fixed before any cohort
+
+**Why.** The backtest gave no large-cap screen, and both of its windows are
+used up, so a large-cap idea can now be tested only on months that have not
+happened yet. The goal is to find and own large-cap winners, so the bar is
+SPY.
+
+**What is frozen.** Each monthly cycle freezes one cohort (`large-cap-v1`,
+`src/large_cap_cohort.py`, `--freeze-large-caps`). It holds every tradeable
+company above $10B at the freeze date. Each one is scored on the run's last
+closed session by the backtest's own code (`build_backtest` with `as_of` and
+the large band), so the forward record measures exactly what was backtested.
+- **Ranking.** `improvement-v1`, unchanged, because it held the most of the
+  band's biggest winners in the backtest. The top 25 is the list.
+- **Comparison.** Score v3 scored within the band is frozen beside it.
+- **Cohorts.** Top 25, then improvement quintiles over the rest, as in the
+  research cohort. Selected: top 25 and quintile 5. Control: quintile 1.
+
+**How it is judged.**
+- **Cohorts counted.** The 12 monthly cohorts from November 2026 to October
+  2027, each frozen within 7 days of its run.
+  - The Oct 19 run's cohort was frozen on Nov 4 from point-in-time data. It is
+    reported, but it is not one of the 12.
+- **Horizon.** The primary horizon is 6M. The decision comes once the October
+  2027 cohort reaches 6M, around April 2028. 1M and 3M readings before then
+  are descriptive only, with no decision. 1Y is reported as it matures.
+- **The test passes only if all three hold:**
+  1. The top 25's equal-weight 6M return beats SPY on average across the 12
+     cohorts, and in at least 7 of them. Equal-weight mean, not median: a
+     holder of 25 liquid large caps earns their mean. The 2026-09-18
+     median rule was aimed at illiquid small-cap outliers. Medians are still
+     reported.
+  2. improvement-v1's mean 6M rank correlation across the whole band is
+     above zero, with a Newey-West t of at least 2 (5 lags).
+  3. The top 25's winner share is above 10% on average. Winner share is the
+     share of names whose 6M excess return lands in the top 10% of their
+     cohort.
+- **Retirement.** The test is retired if the mean rank correlation is
+  negative, or if the top 25 trails SPY on average.
+- **v3.** v3's top 25 within the band is reported with the same statistics.
+  The decision is about improvement-v1 only.
+- **No tuning.** Any change is `large-cap-v2`, with a fresh record.
+
+**Caveats.**
+- Twelve monthly cohorts overlap at 6M, so they amount to only a few
+  independent observations from one market regime. A pass would be a reason
+  to keep watching, not proof.
+- A pass would also not show that the top 25 beats simply holding SPY after
+  costs and taxes. That would be a separate question.
+
 ## Standing caveats that gate any promotion to "official"
 
 - **Survivorship.** The backtest's universe is chosen point in time from

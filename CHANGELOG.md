@@ -268,6 +268,13 @@
   it, and `--size-study RUN_ID` (`src/size_study.py`), which applies the
   mid/large-cap rules fixed in advance. Neither band passed: no mid or
   large-cap screen
+- Added a large-cap forward test. `--freeze-large-caps RUN_ID`
+  (`src/large_cap_cohort.py`) scores a run's companies above $10B on its last
+  session with the backtest's code (new `as_of` setting) and freezes a
+  `large_cap` baseline ranked by `improvement-v1`, with v3 beside it and a
+  top-25 report. The monthly cycle runs it as a `large_caps` step, and the
+  resolver measures it (`--baseline large_cap`). A cycle saved before the step
+  existed runs it on the next attempt
 - Taught the resolver about baseline kinds, reading each baseline's own
   cohort split so Moonshot and research cohorts stay separate; added
   `--baseline moonshot|research|all`

@@ -43,6 +43,7 @@ STEP_ORDER = (
     "moonshot",
     "calibrate",
     "freeze",
+    "large_caps",
     "resolve",
 )
 
@@ -56,6 +57,7 @@ DEPENDENCIES = {
     "moonshot": ("discovery",),
     "calibrate": ("moonshot",),
     "freeze": ("discovery",),
+    "large_caps": ("discovery",),
     "resolve": (),
 }
 
@@ -160,7 +162,7 @@ def run_cycle(
         _save(state_path, state, clock())
 
         for name in STEP_ORDER:
-            record = state["steps"][name]
+            record = state["steps"].setdefault(name, {"status": "pending"})
             if record["status"] == "done":
                 log(f"[monthly] {name}: already done")
                 continue
@@ -248,6 +250,7 @@ def due_baselines(
     kinds = kinds or {
         "moonshot": "moonshot_forward_baseline",
         "research": "research_forward_baseline",
+        "large_cap": "large_cap_forward_baseline",
     }
     output_directory = Path(output_directory)
     due = []
@@ -301,7 +304,7 @@ def build_cycle_report(state: dict, resolutions: list[dict] | None = None) -> st
         "|---|---|---|",
     ]
     for name in STEP_ORDER:
-        record = state["steps"][name]
+        record = state["steps"].get(name) or {"status": "not run"}
         detail = str(record.get("detail") or "").replace("|", "/").replace("\n", " ")
         lines.append(f"| {name} | {record['status']} | {detail[:160]} |")
     if state.get("warnings"):
