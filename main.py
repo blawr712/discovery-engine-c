@@ -109,7 +109,7 @@ from src.research_baseline import (
     export_research_baseline,
 )
 from src import market_context
-from src.rescore import rescore_results
+from src.rescore import history_through, rescore_results
 from src.sec_mapping import resolve_sec_ticker
 from src.statements_extract import extract_from_statements
 from src.history import history_summary, index_saved_run
@@ -953,6 +953,9 @@ def ai_review_prepare(run_id: str, top: int | None = None) -> None:
     for entry in summary["names"]:
         if entry.get("status") == "error":
             print(f"  {entry['ticker']}: {entry.get('error')}")
+    flagged = [entry["ticker"] for entry in summary["names"] if entry.get("deal_flag") == "possible_agreed_deal"]
+    if flagged:
+        print(f"Possible agreed deals (filing types only; the review checks): {', '.join(flagged)}")
     peer_counts: dict[str, int] = {}
     for entry in summary["names"]:
         if entry.get("peers"):
@@ -1808,8 +1811,12 @@ def rescore_saved_run(run_id: str, refresh_fundamentals: bool = False) -> None:
 
         def price_history_lookup(ticker: str):
             """The price history this run cached, however old: a cache that
-            has merely aged must not cost a rescore its split events."""
-            return market_source.get_cached_price_history(ticker, any_age=True)
+            has merely aged must not cost a rescore its split events. Cut
+            off at the run's date, since the cache may have been refreshed
+            since."""
+            return history_through(
+                market_source.get_cached_price_history(ticker, any_age=True), as_of,
+            )
 
         def splits_lookup(ticker: str):
             """Split events from the same cached frame the run priced from."""

@@ -30,6 +30,24 @@ from src.split_adjustment import SplitHistory
 OFFICIAL_FIELDS = ("discovery_score", "status", "reason_flags", "score_confidence")
 
 
+def history_through(frame, as_of: date | datetime):
+    """A cached price frame cut off at the run's date.
+
+    The price cache is refreshed after a run, so an old run's cached frame
+    runs past it. Its later bars would leak into rebuilt price signals, and
+    its later splits would restate share counts into a basis the run's
+    recorded close is not in (23 names split after the Sept 18 run).
+    """
+    if frame is None or getattr(frame, "empty", True):
+        return frame
+    import pandas as pd
+
+    cutoff = as_of.date() if isinstance(as_of, datetime) else as_of
+    dates = pd.to_datetime(frame["Date"] if "Date" in frame.columns else frame.index, utc=True)
+    keep = [moment.date() <= cutoff for moment in dates]
+    return frame[keep]
+
+
 def rescore_results(
     results: list[dict],
     as_of: date | datetime,

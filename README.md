@@ -257,7 +257,12 @@ lane is not mixed in) and writes, under `data/ai_review/RUN_ID/TICKER/`:
 - `packet.json`: the research packet, the run row's `pit_*` figures that a
   data check compares with the filings, and the queue row's screen status,
   v3 quintile and defensive score. Net margin is derived from two
-  `fundamentals_pit` outputs and labelled as derived.
+  `fundamentals_pit` outputs and labelled as derived. `deal_filings` is a
+  hint from the company's filing types over the year to the anchor:
+  `possible_agreed_deal` (a merger proxy, going-private schedule or reply to
+  a tender offer, so the price may be pinned), `issuer_tender_offer` (its own
+  buyback) or `merger_registration_only` (usually the buyer). It is right
+  about two times in three and never changes a score; the review checks it.
 - `filings/*.txt` and `filings.json`: the latest 10-K (or 10-KT, 20-F,
   40-F) with any EX-13, the latest 10-Q, and up to ten 8-Ks with their EX-99
   exhibits filed since the latest periodic report, as plain text. Filers of

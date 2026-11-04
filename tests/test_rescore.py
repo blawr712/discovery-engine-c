@@ -6,7 +6,7 @@ import unittest
 
 from src.fundamentals_pit import FundamentalHistory
 from src.insider_signals import InsiderHistory
-from src.rescore import rescore_results
+from src.rescore import history_through, rescore_results
 from src.split_adjustment import SplitEvent, SplitHistory
 from src.run_state import RunState, load_saved_run, record_rescore
 
@@ -286,3 +286,19 @@ class SplitAdjustedRescoreTests(unittest.TestCase):
         )
 
         self.assertAlmostEqual(rescored[0]["pit_shares_outstanding"], 100.0, places=6)
+
+
+class HistoryThroughTests(unittest.TestCase):
+    def test_later_bars_and_splits_are_dropped(self):
+        import pandas as pd
+
+        frame = pd.DataFrame({
+            "Date": pd.to_datetime(["2026-09-17", "2026-09-18", "2026-10-01"]).tz_localize("America/New_York"),
+            "Close": [10.0, 11.0, 6.0],
+            "Stock Splits": [0.0, 0.0, 2.0],
+        })
+        cut = history_through(frame, datetime(2026, 9, 18, 15, 27, tzinfo=timezone.utc))
+        self.assertEqual(list(cut["Close"]), [10.0, 11.0])
+        self.assertEqual(SplitHistory.from_price_history(cut).events, [])
+        self.assertEqual(len(SplitHistory.from_price_history(frame).events), 1)
+        self.assertIsNone(history_through(None, date(2026, 9, 18)))

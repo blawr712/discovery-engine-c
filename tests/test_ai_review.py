@@ -9,6 +9,7 @@ from src.ai_review import (
     SecFilingArchive,
     SecRegistrant,
     choose_filings,
+    deal_hint,
     filing_text,
     parse_filing_index,
     prepare_ai_review,
@@ -186,6 +187,35 @@ def submissions(sic="3841"):
     }}}
 
 
+class DealHintTests(unittest.TestCase):
+    def test_a_merger_proxy_is_a_possible_agreed_deal(self):
+        hint = deal_hint([filing("DEFM14A", "2026-09-01"), filing("8-K", "2026-08-01")], ANCHOR)
+        self.assertEqual(hint["flag"], "possible_agreed_deal")
+        self.assertEqual([row["form"] for row in hint["deal_forms"]], ["DEFM14A"])
+        self.assertIn("pinned", hint["note"])
+
+    def test_a_going_private_schedule_with_its_own_tender_is_a_buyback(self):
+        hint = deal_hint([filing("SC 13E3", "2026-06-01"), filing("SC TO-I", "2026-06-01"),
+                          filing("SC TO-I/A", "2026-06-20")], ANCHOR)
+        self.assertEqual(hint["flag"], "issuer_tender_offer")
+        self.assertEqual(len(hint["issuer_tender_forms"]), 2)
+        # A third-party tender alongside it is still a deal.
+        hint = deal_hint([filing("SC 13E3", "2026-06-01"), filing("SC TO-I", "2026-06-01"),
+                          filing("SC 14D9", "2026-06-05")], ANCHOR)
+        self.assertEqual(hint["flag"], "possible_agreed_deal")
+
+    def test_merger_registration_alone_is_only_noted(self):
+        hint = deal_hint([filing("S-4", "2026-05-01"), filing("425", "2026-05-02")], ANCHOR)
+        self.assertEqual(hint["flag"], "merger_registration_only")
+
+    def test_only_the_year_to_the_anchor_counts_and_amendments_are_their_form(self):
+        rows = [filing("DEFM14A", "2025-09-01"), filing("PREM14A", "2026-11-01"),
+                filing("DEFA14A", "2026-09-01")]
+        self.assertIsNone(deal_hint(rows, ANCHOR)["flag"])
+        self.assertEqual(deal_hint([filing("PREM14A/A", "2026-10-01")], ANCHOR)["flag"],
+                         "possible_agreed_deal")
+
+
 class PrepareTests(unittest.TestCase):
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
@@ -246,6 +276,9 @@ class PrepareTests(unittest.TestCase):
         self.assertEqual(packet["net_margin_ttm"], 0.25)
         self.assertEqual(packet["sic"], "3841")
         self.assertEqual(packet["anchor_date"], "2026-10-20")
+        self.assertEqual(packet["deal_filings"]["version"], "deal-hint-1")
+        self.assertIsNone(packet["deal_filings"]["flag"])
+        self.assertIsNone(summary["names"][0]["deal_flag"])
         manifest = json.loads((folder / "filings.json").read_text(encoding="utf-8"))
         self.assertEqual(manifest["status"], "ready")
         documents = manifest["documents"]

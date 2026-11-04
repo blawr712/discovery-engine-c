@@ -8,7 +8,8 @@ reproducible from files on disk:
   joined from the run row (``pit_*``) and the queue row (screen fields);
 - the name's SEC filings as plain text, chosen by form and dated on or before
   the run's completion time, each with its SHA-256;
-- later, a peer table (``peers.json``).
+- later, a peer table (``peers.json``);
+- a hint when the filing list looks like an agreed deal (``deal_filings``).
 
 No AI runs here and nothing is written to the run. Reviews never change
 scores, ranks, the queue order or the dashboard order (AI_REVIEW_BRIEF.md).
@@ -17,7 +18,7 @@ scores, ranks, the queue order or the dashboard order (AI_REVIEW_BRIEF.md).
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import hashlib
 from html.parser import HTMLParser
 import json
@@ -28,7 +29,8 @@ import tempfile
 from typing import Callable, Protocol
 
 
-PREPARE_VERSION = "ai-review-prepare-1"
+# 2: packets carry ``deal_filings`` (2026-11-04).
+PREPARE_VERSION = "ai-review-prepare-2"
 DEFAULT_TOP = 50
 # Annual reports, the latest quarterly report, and current reports since it.
 ANNUAL_FORMS = ("10-K", "10-KT", "20-F", "40-F")
@@ -45,6 +47,30 @@ MAX_CURRENT_REPORTS = 10
 ANNUAL_EXHIBITS = ("EX-13",)
 CURRENT_EXHIBITS = ("EX-99",)
 TEXT_SUFFIXES = (".htm", ".html", ".txt", ".xml")
+
+# Agreed-deal hint (DECISIONS.md, 2026-10-29 and 2026-11-04). Forms that a
+# target or a company going private files: merger proxies and information
+# statements, going-private schedules, and a target's reply to a tender offer.
+DEAL_HINT_VERSION = "deal-hint-1"
+DEAL_LOOKBACK_DAYS = 365
+DEAL_FORMS = (
+    "DEFM14A", "PREM14A", "DEFM14C", "PREM14C",
+    "SC 13E3", "SC TO-T", "SC 14D9", "SC14D9C",
+)
+# A company buying back its own shares by tender files these; with an SC 13E3
+# alone it is a buyback, not a sale (UTMD, Oct 2026).
+ISSUER_TENDER_FORMS = ("SC TO-I",)
+# Mostly the buyer's side (banks buying banks) or a change of legal home.
+MERGER_REGISTRATION_FORMS = ("S-4", "F-4", "425")
+DEAL_HINT_NOTE = (
+    "From filing types alone, over the year to the anchor; not read from the "
+    "filings. possible_agreed_deal: the company filed a merger proxy, a "
+    "going-private schedule or a reply to a tender offer, so its price may be "
+    "pinned to a deal; look for the agreement in the 8-Ks. About two in three "
+    "were right at the top of the Oct 2026 queue. issuer_tender_offer: its "
+    "own buyback by tender. merger_registration_only: usually the buyer's "
+    "side. A reverse merger files as the buyer and is missed."
+)
 
 # Figures a data check compares with the filings. All of them are on the run
 # row; the screen fields are on the queue row.
@@ -149,6 +175,58 @@ def review_packet(
         "prepare_version": PREPARE_VERSION,
     })
     return packet
+
+
+def deal_hint(
+    rows: list[dict],
+    cutoff: datetime,
+    lookback_days: int = DEAL_LOOKBACK_DAYS,
+) -> dict:
+    """Label what a company's recent filing types suggest about a deal.
+
+    Only filings accepted on or before ``cutoff`` and within ``lookback_days``
+    of it count. Amendments count as their base form.
+    """
+    start = cutoff - timedelta(days=lookback_days)
+
+    def base(form: object) -> str:
+        text = str(form or "").strip().upper()
+        return text[:-2] if text.endswith("/A") else text
+
+    window = [
+        row for row in rows
+        if _filed_by(row, cutoff) and (_accepted(row) or cutoff) >= start
+    ]
+
+    def found(forms: tuple[str, ...]) -> list[dict]:
+        matches = [
+            {"form": row.get("form"), "filed": row.get("filingDate"),
+             "accession": row.get("accessionNumber")}
+            for row in window if base(row.get("form")) in forms
+        ]
+        return sorted(matches, key=lambda row: (row["filed"] or "", row["accession"] or ""), reverse=True)
+
+    deal = found(DEAL_FORMS)
+    issuer = found(ISSUER_TENDER_FORMS)
+    registration = found(MERGER_REGISTRATION_FORMS)
+    deal_bases = {base(row["form"]) for row in deal}
+    if deal and not (issuer and deal_bases <= {"SC 13E3"}):
+        flag = "possible_agreed_deal"
+    elif deal or issuer:
+        flag = "issuer_tender_offer"
+    elif registration:
+        flag = "merger_registration_only"
+    else:
+        flag = None
+    return {
+        "version": DEAL_HINT_VERSION,
+        "flag": flag,
+        "lookback_days": lookback_days,
+        "deal_forms": deal,
+        "issuer_tender_forms": issuer,
+        "merger_registration_forms": registration,
+        "note": DEAL_HINT_NOTE,
+    }
 
 
 def submission_rows(submissions: dict) -> list[dict]:
@@ -310,7 +388,8 @@ def prepare_ai_review(
             continue
         try:
             submissions = archive.submissions(registrant.cik)
-            filings = choose_filings(submission_rows(submissions), anchor, max_current_reports)
+            listing = submission_rows(submissions)
+            filings = choose_filings(listing, anchor, max_current_reports)
             documents = _save_documents(archive, registrant.cik, filings, directory)
         except Exception as error:  # noqa: BLE001 - one name's failure must not stop the rest
             entry.update({"status": "error", "error": f"{type(error).__name__}: {error}"})
@@ -322,6 +401,7 @@ def prepare_ai_review(
             sic=str(submissions.get("sic") or "") or None,
             sic_description=submissions.get("sicDescription"),
         )
+        packet["deal_filings"] = deal_hint(listing, anchor)
         _atomic_json(directory / "packet.json", packet)
         status = "ready" if any(doc["role"] in ("annual", "quarterly") for doc in documents) else "no_periodic_report"
         _atomic_json(directory / "filings.json", {
@@ -333,7 +413,10 @@ def prepare_ai_review(
             "complete": True,
             "prepared_at": clock().isoformat(),
         })
-        entry.update({"status": status, "documents": len(documents)})
+        entry.update({
+            "status": status, "documents": len(documents),
+            "deal_flag": packet["deal_filings"]["flag"],
+        })
         _write_peers(directory, peer_table, entry)
         names.append(entry)
 

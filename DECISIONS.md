@@ -1740,6 +1740,30 @@ the large band), so the forward record measures exactly what was backtested.
 - A pass would also not show that the top 25 beats simply holding SPY after
   costs and taxes. That would be a separate question.
 
+## 2026-11-04: Agreed-deal hint in the AI review packet
+
+**Decision.** The deal flag offered on 2026-10-29 is now built, as a hint in
+each review packet (`deal_filings`, `deal-hint-1`), not as a v3 filter. It
+reads the EDGAR filing list the review already downloads, over the year to
+the anchor, and gives one label:
+- `possible_agreed_deal`: a merger proxy or information statement (DEFM14A,
+  PREM14A, DEFM14C, PREM14C), a going-private schedule (SC 13E3), or a
+  target's tender-offer filings (SC TO-T, SC 14D9, SC14D9C);
+- `issuer_tender_offer`: the company's own tender (SC TO-I), including an
+  SC 13E3 that comes with one, which was the UTMD false alarm;
+- `merger_registration_only`: S-4, F-4 or 425 alone, which is usually the
+  buyer;
+- nothing.
+
+**Checked on the October cases.** GTE and PERF are flagged. UTMD is
+labelled a buyback. BOLD (a reverse merger) and CRTO (a change of legal home)
+show only merger registration.
+
+**What did not change.** The review-v1 checklist already asks for an agreed
+acquisition at step 5. It is the procedure under forward test, so it was
+left alone; the hint carries its own note. Scores, ranks and the queue are
+unchanged.
+
 ## Standing caveats that gate any promotion to "official"
 
 - **Survivorship.** The backtest's universe is chosen point in time from

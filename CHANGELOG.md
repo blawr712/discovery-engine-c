@@ -268,6 +268,17 @@
   it, and `--size-study RUN_ID` (`src/size_study.py`), which applies the
   mid/large-cap rules fixed in advance. Neither band passed: no mid or
   large-cap screen
+- Added a `deal_filings` hint to AI review packets (`deal-hint-1`,
+  `ai-review-prepare-2`): filing types over the year to the anchor label a
+  possible agreed deal, the company's own buyback tender, or a merger
+  registration only. `--ai-review-prepare` lists the flagged names. The
+  checklist and scores are unchanged
+- Rescoring now cuts cached prices off at the run's date, so a refreshed
+  cache cannot leak later bars or later splits into an old run (23 names had
+  split since the Sept 18 run). The Sept 18 run was rescored on the corrected
+  data; its frozen cohorts are untouched
+- Deleted 21,695 superseded SEC extract cache files (versions 1 to 5,
+  4.1 GB); only `sec-facts-6` is read
 - Added a large-cap forward test. `--freeze-large-caps RUN_ID`
   (`src/large_cap_cohort.py`) scores a run's companies above $10B on its last
   session with the backtest's code (new `as_of` setting) and freezes a
