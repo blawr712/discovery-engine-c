@@ -263,6 +263,11 @@
   market did next. v3's edge holds in every starting state but roughly
   doubles when the market falls next, so forward results are read against
   the market path
+- Added `--size-band mid|large` to the backtest, which replays names filtered
+  today for being too big in their own market-cap band and scores v3 within
+  it, and `--size-study RUN_ID` (`src/size_study.py`), which applies the
+  mid/large-cap rules fixed in advance. Neither band passed: no mid or
+  large-cap screen
 - Taught the resolver about baseline kinds, reading each baseline's own
   cohort split so Moonshot and research cohorts stay separate; added
   `--baseline moonshot|research|all`

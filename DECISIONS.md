@@ -1647,6 +1647,49 @@ the Canadian universe is built small.
   than in small caps and probably pushes the other way. It is noted, not
   corrected.
 
+## 2026-11-04: Result: no mid or large-cap screen
+
+The rules above were applied to backtests of run 20261019T223433Z-f13f71e5
+(111 month-ends, 2017-08 to 2026-10). Mid caps had a median of 1,281 names a
+month and large caps 648. Reports: `size_study_..._mid.md` and `_large.md`.
+
+**Neither candidate passes in either band.**
+
+| Band | Score | Fit IC (t) | Holdout IC (t) |
+|---|---|---|---|
+| Mid | v3 | 0.017 (0.9) | 0.025 (1.6) |
+| Mid | improvement-v1 | -0.038 (-0.8) | 0.042 (2.0, just under) |
+| Large | v3 | -0.018 (-1.0) | 0.040 (1.9) |
+| Large | improvement-v1 | -0.040 (-0.6) | 0.051 (1.7) |
+
+- **Same shape everywhere.** Both scores are flat or negative before 2022 and
+  positive after it. A score that only works in one window is not a finding
+  under the rule, and the holdout has now been seen, so it cannot confirm a
+  variant either.
+- **improvement-v1 is a lottery ticket.** Its top 25 held more of the band's
+  biggest winners (about 17% against a 10% base rate in both windows and both
+  bands). But in the fit window its top 25 had a median of -23% (mid) and -15%
+  (large) against SPY. It finds more big winners and many more losers. That
+  is the AMD and Micron pattern seen from the other side: for every
+  reaccelerating chipmaker that ran, others reaccelerated and faded.
+- **The median large cap lost to SPY.** v3's quintile medians were -9% to
+  -12% a year in the holdout (mid caps -11% to -13%). SPY is weighted by size, and its
+  returns came from its biggest names.
+- **What did separate is size itself.** `liquidity_score` separates in both
+  bands (large-cap holdout t 18), as does dollar volume in large caps. The
+  most-traded, biggest names beat the rest, which is the concentration SPY
+  already holds. It is index exposure, not a pick.
+- **The small-cap quality signals point the same way but are not
+  established.** Operating margin (holdout t 6.9 mid, 3.9 large) and share
+  dilution (-2.7, -3.1) are suggestive only: strong after 2022, weak before.
+  Revenue growth and acceleration are again no help.
+
+**Decision.** There is no mid or large-cap screen, and the live universe stays
+at $10M to $1B. Any new mid or large-cap idea is a new hypothesis that needs a
+forward test, since both windows have now been used. For the goal of owning
+large-cap winners, SPY is the bar, and in this backtest none of the engine's
+signals beat simply owning it.
+
 ## Standing caveats that gate any promotion to "official"
 
 - **Survivorship.** The backtest's universe is chosen point in time from

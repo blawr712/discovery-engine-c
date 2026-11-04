@@ -128,6 +128,22 @@ counts only if its market cap was inside the band at that month-end.
 `--static-universe` replays today's universe at every date instead, as a
 control, and writes `*_static_universe` artifacts.
 
+`--size-band mid` ($1B to $10B) or `--size-band large` (above $10B) replays
+the names the live run filtered for being too big, in their own band, and
+writes `*_mid` or `*_large` artifacts. v3 is scored within the band. The
+default is the live small-cap band.
+
+```powershell
+python main.py --backtest-run RUN_ID --with-fundamentals --with-insiders --size-band large
+python main.py --size-study RUN_ID --size-band large
+```
+
+`--size-study` applies the mid and large-cap rules fixed in DECISIONS.md
+(2026-11-04) to that backtest: whether v3 and the `improvement-v1` score
+separate, how often each quintile holds the band's biggest winners, and a
+single-signal scan. It writes `size_study_RUN_ID_BAND.json` and `.md`. On the
+first test neither band passed, so the live universe stays below $1B.
+
 Live runs keep insider signals current. The SEC's quarterly insider data
 sets are published months late, so each tradeable U.S. company's own Form 4
 filings made since the last published quarter are read from EDGAR, cached for

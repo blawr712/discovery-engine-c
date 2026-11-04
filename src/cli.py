@@ -77,6 +77,11 @@ def parse_args(arguments: Sequence[str] | None = None) -> argparse.Namespace:
         "(context only; never changes a score or rank)",
     )
     selection.add_argument(
+        "--size-study",
+        metavar="RUN_ID",
+        help="score a --size-band backtest against the mid/large-cap rules in DECISIONS.md",
+    )
+    selection.add_argument(
         "--regime-study",
         metavar="RUN_ID",
         help="group a backtest's monthly results by market conditions (descriptive only)",

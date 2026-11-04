@@ -212,7 +212,11 @@ and never changes official scores or ranks. Its configuration lives in
 (on by default) adds the names filtered today only for size and keeps an
 observation only when that month-end's market cap was inside the live band,
 so the universe is not defined by today's market caps; off is the
-`--static-universe` control. Observations below the liquidity floor are
+`--static-universe` control. `size_band` (`--size-band mid|large`) moves
+that band to $1B-$10B or above $10B, so names filtered today for being too
+big are replayed in their own band; `src/size_study.py` (`--size-study`)
+applies the pre-registered mid/large-cap rules to the result. Observations
+below the liquidity floor are
 dropped as well (`src/liquidity.py`), matching live research, where shadow
 models rank only tradeable names and the research queue puts the rest last.
 `src/model_tests.py` (`--test-v3-change`) runs the paired, Newey-West test of a

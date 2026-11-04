@@ -249,6 +249,9 @@ def main(arguments=None):
     if args.regime_study:
         regime_study_command(args.regime_study)
         return
+    if args.size_study:
+        size_study_command(args.size_study, args.size_band or "large")
+        return
     if args.resolve_baselines:
         resolve_saved_baseline(
             args.resolve_baselines,
@@ -1343,6 +1346,31 @@ def market_context_command(run_id: str) -> None:
         print(f"Missing series: {', '.join(snapshot['missing_series'])}")
     print(f"Saved to: {paths['market_context_json_path']}")
     print("Scores, ranks and the queue order: unchanged")
+
+
+def size_study_command(run_id: str, band: str) -> None:
+    """Apply the pre-registered mid/large-cap questions to a band's backtest."""
+    import pandas as pd
+
+    from src import size_study
+
+    path = size_study.observations_path(OUTPUT_DIR, run_id, band)
+    if not path.is_file():
+        raise SystemExit(
+            f"No {band} backtest observations: {path.name}. Run "
+            f"--backtest-run {run_id} --with-fundamentals --with-insiders --size-band {band} first."
+        )
+    result = size_study.size_study(pd.read_csv(path, low_memory=False), band)
+    json_path, markdown_path = size_study.export_size_study(result, run_id, OUTPUT_DIR)
+    print(f"Size study ({band}) for backtest {run_id}: {result['periods']} month-ends, "
+          f"median {result['names_per_month_median']} names a month")
+    for name, candidate in result["candidates"].items():
+        one = candidate["significance"]["1Y"]
+        print(f"  {name}: 1Y {one['classification']}, holdout t "
+              f"{one['windows']['holdout']['newey_west_t']:.1f}; rule "
+              f"{'passes' if candidate['rule']['passes'] else 'does not pass'}")
+    print(f"Forward candidate: {result['forward_candidate'] or 'none'}")
+    print(f"Saved to: {markdown_path}")
 
 
 def regime_study_command(run_id: str) -> None:
