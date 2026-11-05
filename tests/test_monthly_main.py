@@ -125,6 +125,16 @@ class MonthlyWiringTests(unittest.TestCase):
         report = (self.exports / "monthly_cycle_2026-11.md").read_text("utf-8")
         self.assertIn("TMX workbook data is from 2026-07-31", report)
 
+    def test_resolving_a_due_horizon_refreshes_the_scorecard(self):
+        due = [{"run_id": "20261019T223433Z-f13f71e5", "kind": "research", "horizons": ["1M"]}]
+        with mock.patch.object(main, "due_baselines", return_value=due):
+            main.run_monthly(cycle="2026-11", skip_universe=True)
+
+        self.assertIn("resolve", [name for name, _, _ in self.calls])
+        self.assertTrue((self.exports / "forward_scorecard.md").is_file())
+        state = (self.runs / "monthly" / "2026-11.json").read_text("utf-8")
+        self.assertIn("1 baseline(s) resolved; scorecard updated", state)
+
     def test_bad_cycle_label_is_rejected_before_anything_runs(self):
         with self.assertRaises(SystemExit):
             main.run_monthly(cycle="november")
