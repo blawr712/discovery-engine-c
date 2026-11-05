@@ -156,7 +156,11 @@ read a frozen forward baseline of either kind back and measure each eligible
 horizon against realized prices, comparing selected cohorts with control
 cohorts. Both prices for a return come from one provider series, and
 candidates whose prices stop before a horizon stay visible as unresolved
-rather than being dropped. The baseline file is never modified; each
+rather than being dropped. The one-year price cache is refetched monthly, so
+it stops reaching a cohort's date before a 1Y horizon matures; each horizon
+uses the one-year series when it spans the window and the two-year series
+otherwise (`price_series: 2y`), and a refresh for a cohort older than 350
+days fetches two years. The baseline file is never modified; each
 resolution is a separate artifact recorded in the run manifest. `src/ai_review_resolution.py` joins that
 artifact to the run's resolved research cohort as an `ai_review_comparison`,
 reading but never modifying the baseline. `src/ai_review_report.py`

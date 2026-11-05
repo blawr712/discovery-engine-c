@@ -359,3 +359,79 @@ class ModelComparisonTests(unittest.TestCase):
             self.baseline, self.series, as_of=date(2026, 2, 10), config=self.config,
         )
         self.assertNotIn("model_comparison", resolution["horizons"]["1M"])
+
+
+def _one_year_candidate(ticker, classification="priority_research"):
+    row = _candidate(ticker, classification)
+    row["horizons"] = {"1Y": {"eligible_at": "2027-01-01T00:00:00+00:00", "status": "pending"}}
+    return row
+
+
+class LongSeriesTests(unittest.TestCase):
+    """A 1Y horizon outlives the rolling one-year cache; two years cover it."""
+
+    def setUp(self):
+        self.baseline = _baseline([_one_year_candidate("WIN")])
+        # Fetched a month after the horizon: starts after the cohort's date.
+        self.short = {
+            "WIN": _series("2026-02-01", 360, 12.0, 0.001),
+            "SPY": _series("2026-02-01", 360, 110.0, 0.0002),
+        }
+        # Fetched at the freeze two years back: spans the whole year.
+        self.long = {
+            "WIN": _series("2025-01-01", 740, 10.0, 0.001),
+            "SPY": _series("2025-01-01", 740, 100.0, 0.0002),
+        }
+
+    def test_the_two_year_series_measures_a_window_the_one_year_cannot(self):
+        alone = resolve_baseline(self.baseline, self.short, as_of=date(2027, 2, 1))
+        horizon = alone["candidates"][0]["horizons"]["1Y"]
+        self.assertEqual(horizon["status"], "unresolved")
+        resolved = resolve_baseline(
+            self.baseline, self.short, as_of=date(2027, 2, 1), long_series=self.long,
+        )
+        horizon = resolved["candidates"][0]["horizons"]["1Y"]
+        self.assertEqual(horizon["status"], "resolved")
+        self.assertEqual(horizon["price_series"], "2y")
+        self.assertEqual(horizon["anchor_date"], "2026-01-01")
+        # Both prices of each return come from the two-year series.
+        expected = (1.001 ** 365 - 1) * 100
+        self.assertAlmostEqual(horizon["ticker_return_percent"], expected, places=3)
+        self.assertIn("excess_return_percent", horizon)
+
+    def test_the_one_year_series_is_used_when_it_spans_the_window(self):
+        baseline = _baseline([_candidate("WIN", "priority_research")])
+        short = {
+            "WIN": _series("2025-12-01", 200, 10.0, 0.01),
+            "SPY": _series("2025-12-01", 200, 100.0, 0.003),
+        }
+        long = {
+            "WIN": _series("2024-12-01", 600, 99.0, 0.0),
+            "SPY": _series("2024-12-01", 600, 99.0, 0.0),
+        }
+        resolution = resolve_baseline(baseline, short, as_of=date(2026, 2, 10), long_series=long)
+        horizon = resolution["candidates"][0]["horizons"]["1M"]
+        self.assertEqual(horizon["status"], "resolved")
+        self.assertNotIn("price_series", horizon)
+        self.assertGreater(horizon["ticker_return_percent"], 30)
+
+    def test_a_series_that_reaches_the_start_and_then_stops_reads_as_stopped(self):
+        stopped = {"WIN": _series("2025-12-01", 120, 10.0, 0.0), "SPY": self.long["SPY"]}
+        resolution = resolve_baseline(
+            self.baseline, self.short, as_of=date(2027, 2, 1), long_series=stopped,
+        )
+        horizon = resolution["candidates"][0]["horizons"]["1Y"]
+        self.assertEqual(horizon["status"], "unresolved_stale")
+
+    def test_refresh_asks_for_prices_no_single_series_spans(self):
+        from src.baseline_resolution import refresh_period, tickers_needing_prices
+
+        needed = tickers_needing_prices(self.baseline, self.short, as_of=date(2027, 2, 1))
+        self.assertEqual(sorted(needed), ["SPY", "WIN"])
+        self.assertEqual(
+            tickers_needing_prices(self.baseline, self.short, as_of=date(2027, 2, 1),
+                                   long_series=self.long),
+            [],
+        )
+        self.assertEqual(refresh_period(self.baseline, date(2027, 2, 1)), "2y")
+        self.assertEqual(refresh_period(self.baseline, date(2026, 7, 1)), "1y")

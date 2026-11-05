@@ -1869,6 +1869,33 @@ proof that it works in every market.
 
 **Where.** `v3_screen` and `v3_challenger` in `src/scorecard.py`.
 
+## 2026-11-05: 1Y horizons are measured on two-year price series
+
+**The bug.** The resolver read prices only from the one-year cache. Discovery
+refetches that cache every month, so it always starts about a year before the
+latest refresh. A 1Y horizon is resolved at the first cycle after it matures,
+and by then the series starts after the cohort's date. Every name would have
+been reported as unresolved: no price near the cohort's date. The Sept 18
+cohort's cached series already start between Oct 20 and Nov 3, 2025. No 1Y
+horizon has matured yet; the first is the Aug 23 Moonshot cohort's, in
+September 2027.
+
+**The fix.**
+- Each horizon is measured on a single series: the one-year series if it
+  spans the window, otherwise the two-year series. The two are never mixed
+  within one return, so the same-series rule stands.
+- When neither spans the window, a series that reaches the cohort's date is
+  preferred. A name that stops trading is then reported as having stopped
+  (usually a delisting), not as missing its start.
+- A price refresh for a cohort more than 350 days old fetches two years.
+
+Horizons measured on the long series are marked `price_series: 2y`. With
+today's caches, no resolved result changes; the Sept 18 1M rank correlation
+is still 0.3196.
+
+**Where.** `_choose_series`, `refresh_period` and `long_series` in
+`src/baseline_resolution.py`.
+
 ## Standing caveats that gate any promotion to "official"
 
 - **Survivorship.** The backtest's universe is chosen point in time from

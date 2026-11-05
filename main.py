@@ -100,7 +100,9 @@ from src.baseline_resolution import (
     available_baseline_kinds,
     export_baseline_resolution,
     load_forward_baseline,
+    LONG_SERIES_PERIOD,
     load_price_series,
+    refresh_period,
     resolve_baseline,
     tickers_needing_prices,
 )
@@ -1653,25 +1655,32 @@ def _resolve_one_baseline(
             str(row.get("benchmark") or "") for row in baseline["candidates"]
             if row.get("benchmark")
         })
-        series, cache_stats = load_price_series(
-            CACHE_DIR, benchmarks + tickers,
-        )
+        def read_series():
+            short, stats = load_price_series(CACHE_DIR, benchmarks + tickers)
+            # Two-year series, for horizons the one-year window no longer spans.
+            long, _ = load_price_series(CACHE_DIR, benchmarks + tickers, period=LONG_SERIES_PERIOD)
+            return short, long, stats
+
+        series, long_series, cache_stats = read_series()
         collection = None
         if collect_prices:
-            wanted = tickers_needing_prices(baseline, series, config=settings)
-            collection = {"requested": len(wanted), "errors": 0}
+            wanted = tickers_needing_prices(
+                baseline, series, config=settings, long_series=long_series,
+            )
+            period = refresh_period(baseline)
+            collection = {"requested": len(wanted), "errors": 0, "period": period}
             if wanted:
                 source = build_market_data_source(price_history_ttl_hours=0)
                 for completed, ticker in enumerate(wanted, start=1):
                     try:
-                        source.get_price_history(ticker)
+                        source.get_price_history(ticker, period)
                     except Exception:  # noqa: BLE001 - isolate failures
                         collection["errors"] += 1
                     print_progress("resolve-prices", completed, len(wanted), ticker)
-                series, cache_stats = load_price_series(
-                    CACHE_DIR, benchmarks + tickers,
-                )
-        resolution = resolve_baseline(baseline, series, config=settings)
+                series, long_series, cache_stats = read_series()
+        resolution = resolve_baseline(
+            baseline, series, config=settings, long_series=long_series,
+        )
         if kind == "research":
             # Frozen AI reviews join the cohort by ticker; the baseline and
             # the review artifact are only read.
@@ -1712,7 +1721,8 @@ def _resolve_one_baseline(
     if collection is not None:
         print(
             "Price collection: "
-            f"{collection['requested']} requested, {collection['errors']} errors"
+            f"{collection['requested']} requested ({collection['period']} series), "
+            f"{collection['errors']} errors"
         )
     if not resolution["eligible_horizons"]:
         print("No horizon is eligible yet; nothing to measure.")

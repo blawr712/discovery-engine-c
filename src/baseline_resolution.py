@@ -53,7 +53,9 @@ LIMITATIONS = (
     "Returns use adjusted closes in each listing's local currency and ignore "
     "transaction costs, spreads, and slippage.",
     "Both prices for a return come from the same provider series, so a "
-    "series refetched later may revise an earlier resolution.",
+    "series refetched later may revise an earlier resolution. A horizon "
+    "longer than the cached one-year window is measured on a two-year "
+    "series instead; the two are never mixed within one return.",
     "This measures what happened after the cohort was frozen. It is not a "
     "return forecast or an investment recommendation.",
 )
@@ -98,20 +100,32 @@ def load_forward_baseline(
     return baseline
 
 
+# Periods the price cache is read in. The one-year window is refetched every
+# month, so by the time a 1Y horizon matures it no longer reaches back to
+# the cohort's date; the two-year series covers it.
+SERIES_PERIOD = "1y"
+LONG_SERIES_PERIOD = "2y"
+# A cohort older than this is past what a fresh one-year fetch covers once
+# the staleness tolerance is allowed for, so refreshes fetch two years.
+LONG_SERIES_AFTER_DAYS = 350
+
+
 def load_price_series(
     cache_directory: Path,
     tickers: list[str],
+    period: str = SERIES_PERIOD,
 ) -> tuple[dict[str, list[dict]], dict]:
-    """Read cached one-year price series directly, ignoring cache freshness.
+    """Read cached price series of one period directly, ignoring freshness.
 
     Historical closes do not expire, so the normal TTL does not apply here.
-    Each ticker yields one series; returns are only ever computed within it.
+    Each ticker yields one series per period; a return is only ever
+    computed within a single series.
     """
     cache_directory = Path(cache_directory)
     series: dict[str, list[dict]] = {}
     stats = {"loaded": 0, "missing": 0, "read_errors": 0}
     for ticker in dict.fromkeys(tickers):
-        digest = hashlib.sha256(f"{ticker}|1y".encode("utf-8")).hexdigest()
+        digest = hashlib.sha256(f"{ticker}|{period}".encode("utf-8")).hexdigest()
         path = cache_directory / "prices" / f"{digest}.json"
         if not path.is_file():
             stats["missing"] += 1
@@ -135,8 +149,15 @@ def resolve_baseline(
     series: dict[str, list[dict]],
     as_of: datetime | date | None = None,
     config: dict | None = None,
+    long_series: dict[str, list[dict]] | None = None,
 ) -> dict:
-    """Measure every eligible horizon of a frozen baseline."""
+    """Measure every eligible horizon of a frozen baseline.
+
+    ``long_series`` holds two-year series. For each horizon the one-year
+    series is used when it spans the window, else the two-year one, so both
+    prices of a return still come from one series.
+    """
+    long_series = long_series or {}
     config = validated_config(_cohorts_from(baseline, config))
     as_of_date = _as_date(as_of or datetime.now(timezone.utc))
     baseline_date = _as_date(_parse_time(baseline["baseline_as_of"]))
@@ -155,14 +176,22 @@ def resolve_baseline(
                     "eligible_at": horizon["eligible_at"],
                 }
                 continue
+            ticker_series, ticker_long = _choose_series(
+                (series.get(ticker), long_series.get(ticker)), baseline_date, eligible, tolerance,
+            )
+            benchmark_series, _ = _choose_series(
+                (series.get(benchmark), long_series.get(benchmark)), baseline_date, eligible, tolerance,
+            )
             horizons[label] = _resolve_horizon(
-                series.get(ticker),
-                series.get(benchmark),
+                ticker_series,
+                benchmark_series,
                 baseline_date,
                 eligible,
                 tolerance,
                 horizon["eligible_at"],
             )
+            if ticker_long and horizons[label]["status"] != "unresolved":
+                horizons[label]["price_series"] = LONG_SERIES_PERIOD
         candidates.append({
             "ticker": ticker,
             "company_name": row.get("company_name"),
@@ -337,15 +366,26 @@ def tickers_needing_prices(
     series: dict[str, list[dict]],
     as_of: datetime | date | None = None,
     config: dict | None = None,
+    long_series: dict[str, list[dict]] | None = None,
 ) -> list[str]:
-    """Tickers and benchmarks whose cached prices stop short of a horizon.
+    """Tickers and benchmarks with no single cached series spanning a horizon.
 
-    Lets a refresh fetch only what is actually missing instead of the whole
-    cohort, which is usually just the benchmarks.
+    A series must hold a close near the cohort's date and near the latest
+    eligible horizon. Lets a refresh fetch only what is actually missing
+    instead of the whole cohort, which is usually just the benchmarks.
     """
     config = validated_config(config)
     as_of_date = _as_date(as_of or datetime.now(timezone.utc))
     tolerance = int(config["maximum_price_staleness_days"])
+    baseline_date = _as_date(_parse_time(baseline["baseline_as_of"]))
+    long_series = long_series or {}
+
+    def spans(name: str, target: date) -> bool:
+        return any(
+            _covers(option, baseline_date, tolerance) and _covers(option, target, tolerance)
+            for option in (series.get(name), long_series.get(name))
+        )
+
     needed: list[str] = []
     latest_eligible: date | None = None
 
@@ -361,7 +401,7 @@ def tickers_needing_prices(
         latest_eligible = (
             target if latest_eligible is None else max(latest_eligible, target)
         )
-        if _covers(series.get(str(row["ticker"])), target, tolerance):
+        if spans(str(row["ticker"]), target):
             continue
         needed.append(str(row["ticker"]))
 
@@ -370,9 +410,46 @@ def tickers_needing_prices(
             str(row.get("benchmark") or "") for row in baseline["candidates"]
             if row.get("benchmark")
         }):
-            if not _covers(series.get(benchmark), latest_eligible, tolerance):
+            if not spans(benchmark, latest_eligible):
                 needed.append(benchmark)
     return list(dict.fromkeys(needed))
+
+
+def refresh_period(baseline: dict, as_of: datetime | date | None = None) -> str:
+    """The period a price refresh should fetch so it reaches the cohort's date."""
+    as_of_date = _as_date(as_of or datetime.now(timezone.utc))
+    baseline_date = _as_date(_parse_time(baseline["baseline_as_of"]))
+    return (
+        LONG_SERIES_PERIOD if (as_of_date - baseline_date).days > LONG_SERIES_AFTER_DAYS
+        else SERIES_PERIOD
+    )
+
+
+def _choose_series(
+    options: tuple[list[dict] | None, ...],
+    baseline_date: date,
+    eligible_date: date,
+    tolerance: int,
+) -> tuple[list[dict] | None, bool]:
+    """One series for a window: the first spanning it, else the best partial.
+
+    Returns the series and whether it is the long (second) option. When no
+    series spans the window, one that reaches the cohort's date is preferred,
+    so a series that stops early is reported as stopping (usually a
+    delisting) rather than as missing its start.
+    """
+    present = [(index, option) for index, option in enumerate(options) if option]
+    if not present:
+        return None, False
+    for wanted in (
+        lambda s: _covers(s, baseline_date, tolerance) and _covers(s, eligible_date, tolerance),
+        lambda s: _covers(s, baseline_date, tolerance),
+    ):
+        for index, option in present:
+            if wanted(option):
+                return option, index > 0
+    index, option = present[0]
+    return option, index > 0
 
 
 def _covers(series: list[dict] | None, target: date, tolerance: int) -> bool:

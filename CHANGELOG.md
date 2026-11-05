@@ -285,6 +285,12 @@
   defensive, bank-lane, AI-review and large-cap criteria at 6M, marked
   provisional until 12 cohorts resolve. Moonshot is reported only. The
   monthly resolve step refreshes it
+- Fixed 1Y resolution. The resolver read only the one-year price cache,
+  which is refetched every month, so by the time a 1Y horizon matured the
+  series no longer reached the cohort's date and every name would have come
+  back unresolved. Each horizon now uses whichever single series (one-year,
+  else two-year) spans its window, and refreshes for cohorts older than 350
+  days fetch two years. No result measured so far changes
 - Fixed a forward rule for Score v3 (DECISIONS.md, 2026-11-05) and added it
   to the scorecard: v3.2 is kept as the screen only if its 6M rank
   correlation is positive with t of at least 2 and passing names beat
