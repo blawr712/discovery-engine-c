@@ -186,7 +186,10 @@ large-cap top 25's equal-weight excess and winner share, which are computed
 from the resolved names. v3 tests count only cohorts scored by
 `V3_VERSION`. Moonshot, which has no pass rule, is reported only. The
 monthly resolve step rewrites
-`data/exports/forward_scorecard.md` and `.json` after resolving. It only reads.
+`data/exports/forward_scorecard.md` and `.json` every cycle. It only reads.
+The dashboard serves the JSON at `/api/forward-tests` and a run's large-cap
+cohort, with its resolved outcomes, at `/api/large-caps`
+(`DashboardStore.forward_tests` and `large_caps`).
 
 Market context (`src/market_context.py`, `--market-context`): describe the
 market at a run's anchor from daily closes the price source already serves:

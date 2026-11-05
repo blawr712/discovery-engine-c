@@ -701,10 +701,19 @@ def run_monthly(
             "top": top,
         }
 
+    def refresh_scorecard(context) -> str:
+        # Every cycle, so a cohort frozen this month is listed at once.
+        try:
+            scorecard_command()
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            context.warnings.append(f"scorecard not updated: {error}")
+            return "scorecard not updated"
+        return "scorecard updated"
+
     def resolve_step(context):
         due = due_baselines(OUTPUT_DIR, context.now)
         if not due:
-            return {"detail": "no horizon newly due"}
+            return {"detail": f"no horizon newly due; {refresh_scorecard(context)}"}
         failures = []
         for entry in due:
             print(
@@ -721,13 +730,10 @@ def run_monthly(
             context.outputs.setdefault("resolved", []).append(
                 {**entry, "summary": _resolution_headline(entry)}
             )
-        try:
-            scorecard_command()
-        except (OSError, ValueError, KeyError, TypeError) as error:
-            context.warnings.append(f"scorecard not updated: {error}")
+        refreshed = refresh_scorecard(context)
         if failures:
             raise RuntimeError("; ".join(failures))
-        return {"detail": f"{len(due)} baseline(s) resolved; scorecard updated"}
+        return {"detail": f"{len(due)} baseline(s) resolved; {refreshed}"}
 
     try:
         with keep_awake() as awake:

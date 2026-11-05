@@ -315,8 +315,9 @@ def v3_observation(cohort: dict, label: str) -> dict | None:
         "passes_minus_rejected_median": (
             round(passing_median - rejected_median, 2) if enough else None
         ),
-        "passes": len(passing),
-        "rejected": len(rejected),
+        # Cohorts frozen before screen statuses have no groups to count.
+        "passes": len(passing) if with_status else None,
+        "rejected": len(rejected) if with_status else None,
         "challenger_ic": common_challenger,
         "v3_ic_same_names": common_v3,
         "challenger_minus_v3_ic": (
@@ -601,6 +602,7 @@ def _judged_test(cohorts: list[dict], test: dict) -> dict:
         "status": status,
         "verdict": verdict,
         "cohorts_counted": len(counted),
+        "counted_runs": [cohort["run_id"] for cohort in counted],
         "cohorts_resolved_at_primary": resolved,
         "decision_due": _decision_due(counted),
         "next_result": _next_result(counted),

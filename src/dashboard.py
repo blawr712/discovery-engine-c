@@ -364,6 +364,137 @@ class DashboardStore:
             }
         return {"available": True, "run_id": run_id, **document}
 
+    def forward_tests(self) -> dict:
+        """The forward-test scorecard written by ``--scorecard`` and each cycle."""
+        from src import scorecard
+
+        path = self.moonshot_store.artifact_directory / "forward_scorecard.json"
+        if not path.is_file():
+            return {
+                "available": False,
+                "message": "No scorecard yet. Build it with: python main.py --scorecard",
+            }
+        with path.open("r", encoding="utf-8") as file:
+            card = json.load(file)
+        return {
+            "available": True,
+            **card,
+            "labels": scorecard.LABELS,
+            "rank_correlations": sorted(scorecard.RANK_CORRELATIONS),
+            "counts": sorted(scorecard.COUNTS),
+        }
+
+    def large_caps(self, run_id: str | None = None) -> dict:
+        """A frozen large-cap cohort's top 25 and, once resolved, its outcomes.
+
+        Uses the selected run's cohort, else the newest one. Outcomes are
+        read from the cohort's resolution; the scorecard says whether the
+        cohort counts toward the forward test.
+        """
+        from src import large_cap_cohort as lc
+        from src import scorecard
+
+        directory = self.moonshot_store.artifact_directory
+        paths = sorted(directory.glob(f"{lc.PREFIX}_*.json"))
+        if not paths:
+            return {
+                "available": False,
+                "message": "No large-cap cohort is frozen yet. Each monthly cycle freezes one; "
+                "for a past run use: python main.py --freeze-large-caps RUN_ID",
+            }
+        chosen = None
+        if run_id and RUN_ID_PATTERN.fullmatch(str(run_id)):
+            chosen = next((path for path in paths if f"_{run_id}_" in path.name), None)
+        fallback = chosen is None
+        chosen = chosen or paths[-1]
+        with chosen.open("r", encoding="utf-8") as file:
+            baseline = json.load(file)
+        cohort_run = str(baseline.get("run_id"))
+        resolution_path = directory / f"baseline_resolution_{lc.KIND}_{cohort_run}.json"
+        resolution = None
+        if resolution_path.is_file():
+            with resolution_path.open("r", encoding="utf-8") as file:
+                resolution = json.load(file)
+            if resolution.get("baseline_id") != baseline.get("baseline_id"):
+                resolution = None
+        resolved = {
+            str(row.get("ticker")): row.get("horizons") or {}
+            for row in (resolution or {}).get("candidates") or []
+        }
+        horizons = list((resolution or {}).get("eligible_horizons") or [])
+        record = scorecard.cohort_record(lc.KIND, baseline, resolution)
+        summary = {
+            label: scorecard.large_cap_observation(record, label)
+            for label in horizons
+        }
+        rows = []
+        for row in lc.top_names(baseline):
+            ticker = str(row.get("ticker"))
+            inputs = [row.get(name) for name in lc.IMPROVEMENT_INPUTS]
+            outcomes = {}
+            for label in scorecard.HORIZONS:
+                measured = resolved.get(ticker, {}).get(label) or {}
+                outcomes[label] = {
+                    "status": measured.get("status", "pending"),
+                    "excess_return_percent": measured.get("excess_return_percent"),
+                    "ticker_return_percent": measured.get("ticker_return_percent"),
+                }
+            rows.append({
+                "rank": row.get("improvement_rank"),
+                "ticker": ticker,
+                "company_name": row.get("company_name"),
+                "sector": row.get("sector"),
+                "industry": row.get("industry"),
+                "market_cap": row.get("universe_market_cap"),
+                "score": row.get(lc.PRIMARY_SCORE),
+                "revenue_growth": row.get("pit_revenue_growth_ttm"),
+                "revenue_acceleration": row.get("pit_revenue_acceleration"),
+                "gross_margin_change": row.get("pit_gross_margin_change"),
+                "momentum": row.get("v2_momentum_long"),
+                "inputs_present": sum(1 for value in inputs if isinstance(value, (int, float))),
+                "inputs_total": len(inputs),
+                "score_v3": row.get("score_v3"),
+                "v3_excluded": bool(row.get("score_v3_excluded")),
+                "v3_rank_in_band": row.get("v3_rank_in_band"),
+                "outcomes": outcomes,
+            })
+        return {
+            "available": True,
+            "run_id": cohort_run,
+            "fallback_from_run_id": run_id if fallback and run_id else None,
+            "model_version": baseline.get("model_version"),
+            "signal_date": baseline.get("signal_date"),
+            "frozen_at": baseline.get("frozen_at"),
+            "candidate_count": baseline.get("candidate_count"),
+            "counting": self._large_cap_counting(cohort_run),
+            "interpretation_warning": baseline.get("interpretation_warning"),
+            "horizons": horizons,
+            "eligible_at": {
+                label: str(value.get("eligible_at"))[:10]
+                for label, value in ((baseline["candidates"][0].get("horizons") or {}).items())
+            },
+            "summary": summary,
+            "rows": rows,
+        }
+
+    def _large_cap_counting(self, run_id: str) -> dict:
+        """Whether the scorecard counts a large-cap cohort, and why not."""
+        card = self.forward_tests()
+        if not card.get("available"):
+            return {"known": False, "note": "No scorecard yet."}
+        test = next((t for t in card.get("tests") or [] if t.get("name") == "large_cap"), None)
+        if test is None:
+            return {"known": False, "note": "The scorecard has no large-cap test."}
+        for cohort in test.get("not_counted") or []:
+            if cohort.get("run_id") == run_id:
+                return {"known": True, "counted": False, "note": cohort.get("reason")}
+        if run_id in (test.get("counted_runs") or []):
+            return {"known": True, "counted": True, "note": None}
+        return {
+            "known": False,
+            "note": "Not in the scorecard yet; the next monthly cycle or --scorecard adds it.",
+        }
+
     def _latest_backtest(self) -> tuple[str | None, dict | None]:
         directory = self.moonshot_store.artifact_directory
         candidates = sorted(
@@ -695,6 +826,10 @@ def create_dashboard_server(
                     self._json(200, store.evidence(run_id=_one(query, "run_id")))
                 elif parsed.path == "/api/market":
                     self._json(200, store.market_context(run_id=_one(query, "run_id")))
+                elif parsed.path == "/api/forward-tests":
+                    self._json(200, store.forward_tests())
+                elif parsed.path == "/api/large-caps":
+                    self._json(200, store.large_caps(run_id=_one(query, "run_id")))
                 elif parsed.path == "/api/weekly":
                     self._json(200, store.weekly_report())
                 elif parsed.path == "/api/compare":

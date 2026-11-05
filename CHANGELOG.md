@@ -285,6 +285,13 @@
   defensive, bank-lane, AI-review and large-cap criteria at 6M, marked
   provisional until 12 cohorts resolve. Moonshot is reported only. The
   monthly resolve step refreshes it
+- Added two dashboard sections. **Large caps** (`/api/large-caps`) shows a
+  run's frozen top 25 with its inputs (flagging names ranked on fewer than
+  four), v3's view and, once resolved, each name's return against SPY.
+  **Forward tests** (`/api/forward-tests`) shows the scorecard with each
+  test's criteria and pooled readings. The monthly resolve step now
+  refreshes the scorecard every cycle, so a new cohort is listed at once;
+  the scorecard also lists each test's counted cohorts
 - Fixed 1Y resolution. The resolver read only the one-year price cache,
   which is refetched every month, so by the time a 1Y horizon matured the
   series no longer reached the cohort's date and every name would have come

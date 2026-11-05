@@ -587,6 +587,19 @@ the immutable forward baseline remain visible in the same run context. Fixed
 1M, 3M, 6M, and 1Y outcomes stay labeled pending until their eligibility dates.
 Changing a dashboard filter never makes a market-data or AI request.
 
+**Large caps** shows the selected run's frozen large-cap top 25, or the newest
+cohort if that run has none. Each name has its improvement-v1 inputs, with a
+flag when it was ranked on fewer than all four (sometimes momentum alone),
+and v3's view. Once its horizons resolve, it also shows its return against
+SPY at 1M, 3M, 6M and 1Y. The header says whether the cohort counts toward
+the forward test.
+
+**Forward tests** shows the scorecard: each test's counted cohorts, status
+and next result, and, opened, its criteria at 6M with the per-cohort and
+pooled readings for every horizon. It reads
+`data/exports/forward_scorecard.json`, which each monthly cycle refreshes; run
+`python main.py --scorecard` to rebuild it by hand.
+
 ### Market context
 
 Every research cohort records the market's state when it is frozen, so each

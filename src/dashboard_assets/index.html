@@ -131,6 +131,10 @@
     .empty { padding:30px; text-align:center; color:var(--muted); }
     #status { position:fixed; right:18px; bottom:18px; z-index:10; background:var(--ink); color:#07110d; padding:10px 14px; border-radius:8px; opacity:0; pointer-events:none; transition:.2s; font-weight:800; }
     #status.show { opacity:1; }
+    .forward-details details { border:1px solid var(--line); border-radius:9px; background:var(--raised); padding:10px 12px; margin-top:10px; }
+    .forward-details summary { cursor:pointer; font-weight:800; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+    .forward-details h4 { margin:14px 0 6px; font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; }
+    .forward-details ul { margin:6px 0; padding-left:18px; color:var(--muted); font-size:12px; }
     @media(max-width:1050px) { .app-shell{grid-template-columns:76px minmax(0,1fr)} .brand>div:last-child,.sidebar nav a span:last-child,.nav-label,.sidebar-foot{display:none}.brand{padding-left:4px}.sidebar nav a{justify-content:center}.story-grid,.moonshot-grid{grid-template-columns:1fr}.market-summary,.moonshot-metrics{grid-template-columns:repeat(3,1fr)} }
     @media(max-width:760px) { .app-shell{display:block}.sidebar{position:sticky;height:auto;padding:8px 12px;border-right:0;border-bottom:1px solid var(--line)}.brand{display:none}.sidebar nav{display:flex;overflow:auto}.sidebar nav a{min-width:max-content}.sidebar nav a span:last-child{display:inline}.topbar{position:relative}.metrics{grid-template-columns:repeat(2,1fr)}.weekly-grid,.factor-columns,.driver-grid{grid-template-columns:1fr}.score-grid,.moonshot-score-grid{grid-template-columns:1fr 1fr}.return-grid{grid-template-columns:repeat(3,1fr)}.panel-head{align-items:flex-start;flex-direction:column}.run-control label{display:none} }
     @media(max-width:520px) { .topbar{align-items:flex-start;flex-direction:column}.metrics{grid-template-columns:1fr 1fr}.metric strong{font-size:22px}input,select{width:100%}.timeline{grid-template-columns:1fr}.market-summary{grid-template-columns:1fr 1fr}.terminal-tabs{overflow:auto}.story-card{min-height:auto} }
@@ -159,11 +163,13 @@
     <a href="#overview"><span class="nav-icon">◆</span><span>Overview</span></a>
     <a href="#market"><span class="nav-icon">◐</span><span>Market</span></a>
     <a href="#queue"><span class="nav-icon">★</span><span>Research screen</span></a>
+    <a href="#large-caps"><span class="nav-icon">▲</span><span>Large caps</span></a>
     <a href="#candidates"><span class="nav-icon">◎</span><span>Candidates</span></a>
     <a href="#moonshots"><span class="nav-icon">☄</span><span>Moonshots</span></a>
     <a href="#watchlists"><span class="nav-icon">☆</span><span>Watchlists</span></a>
     <a href="#compare"><span class="nav-icon">⇄</span><span>Compare</span></a>
     <a href="#changes"><span class="nav-icon">↗</span><span>Changes</span></a>
+    <a href="#forward"><span class="nav-icon">◷</span><span>Forward tests</span></a>
     <a href="#evidence"><span class="nav-icon">⚖</span><span>Evidence</span></a>
   </nav><div class="sidebar-foot"><span class="live-dot"></span>Local snapshot mode<br>History stays read-only</div></aside>
   <div class="workspace"><header class="topbar"><div><div class="eyebrow">V0.4 · Historical intelligence</div><h1>Research Terminal</h1></div><div class="run-control"><label for="runSelect">Analysis snapshot</label><select id="runSelect" aria-label="Run"></select></div></header>
@@ -239,6 +245,15 @@
       <div id="watchlistEmpty" class="empty">Create a watchlist or track a candidate from the explorer.</div>
       <div id="watchlistTable" class="table-wrap" hidden><table><thead><tr><th>Ticker</th><th>Company</th><th>Current</th><th>Rank</th><th>Rank Δ</th><th>Score</th><th>Score Δ</th><th>Prior status</th><th>Country</th><th>Added</th><th></th></tr></thead><tbody id="watchlistRows"></tbody></table></div>
     </section>
+    <section id="large-caps" class="panel section-anchor">
+      <div class="panel-head"><div><div class="eyebrow">Forward test large-cap-v1 · companies above $10B ranked by improvement-v1 · a list to research, not a recommendation · SPY is the bar</div><h2>Large-cap top 25</h2><div class="subtle" id="largeCapSummary">Loading large-cap cohort…</div></div></div>
+      <div id="largeCapUnavailable" class="empty" hidden></div>
+      <div id="largeCapContent">
+        <div id="largeCapStats" class="market-summary"></div>
+        <div class="table-wrap"><table><thead><tr><th>#</th><th>Ticker</th><th>Company</th><th>Sector</th><th>Market cap</th><th>Score</th><th>Rev growth</th><th>Rev accel</th><th>GM change</th><th>12M momentum</th><th>Inputs</th><th>v3</th><th>1M vs SPY</th><th>3M</th><th>6M</th><th>1Y</th></tr></thead><tbody id="largeCapRows"></tbody></table></div>
+        <div class="interpretation" id="largeCapNote"></div>
+      </div>
+    </section>
     <section id="compare" class="panel section-anchor">
       <div class="panel-head"><div><h2>Candidate comparison</h2><div class="subtle">Compare two to five tickers within the selected run.</div></div><div class="filters"><input id="compareTickers" placeholder="BANL, CCG, OPAD" aria-label="Comparison tickers"><button id="compareButton">Compare</button></div></div>
       <div id="comparisonEmpty" class="empty">Enter two to five comma-separated tickers to compare scores, factors, returns, and price history.</div>
@@ -252,6 +267,11 @@
         <div class="weekly-card"><h3>Largest rank gains</h3><div id="rankGains"></div></div>
         <div class="weekly-card"><h3>Largest rank declines</h3><div id="rankDeclines"></div></div>
       </div>
+    </section>
+    <section id="forward" class="panel section-anchor">
+      <div class="panel-head"><div><div class="eyebrow">Rules fixed in DECISIONS.md before each test's first cohort · nothing is decided before 12 counted cohorts reach 6M (around April 2028)</div><h2>Forward tests</h2><div class="subtle" id="forwardSummary">Loading scorecard…</div></div></div>
+      <div id="forwardUnavailable" class="empty" hidden></div>
+      <div id="forwardContent"><div id="forwardTable"></div><div id="forwardDetails" class="forward-details"></div></div>
     </section>
     <section id="evidence" class="panel section-anchor">
       <div class="panel-head"><div><div class="eyebrow">Point-in-time backtest · survivorship-biased universe</div><h2>Evidence</h2><div class="subtle" id="evidenceSummary">Loading backtest evidence…</div></div></div>
@@ -431,6 +451,47 @@
       if(data.sectors?.length)tables.append(marketBlock('U.S. sectors by 3-month return',['Sector','3M','12M','Above 200-day'],data.sectors.map(s=>[s.name,cell(s.return_3M_percent),cell(s.return_12M_percent),s.above_sma_200==null?'—':s.above_sma_200?'yes':'no'])));
       if(data.missing_series?.length)tables.append(text('div',`Missing series: ${data.missing_series.join(', ')}`,'warning'));
     }
+    const HORIZONS=['1M','3M','6M','1Y'];
+    function chip(label,className){return text('span',label,`chip ${className}`);}
+    function verdictChip(test){if(!test.verdict)return chip(test.status==='watching'?'Watching':labelize(test.status),'gate');const v=test.verdict;return chip(v,v.startsWith('retire')?'rejected':v.startsWith('inconclusive')||v.startsWith('v3.2 stays')?'low':'passes');}
+    function scoreValue(data,measure,value){if(value==null)return '—';if(data.rank_correlations.includes(measure))return `${value>0?'+':''}${Number(value).toFixed(3)}`;if(data.counts.includes(measure))return number(value);if(measure.includes('share')||measure==='spy_return'||measure.endsWith('_median')&&!measure.includes('minus'))return number(value);return `${value>0?'+':''}${number(value)}`;}
+    function horizonTables(data,item,primary){const wrap=document.createElement('div');for(const label of HORIZONS){const block=item.horizons?.[label];if(!block||!block.cohorts.length)continue;const measures=Object.keys(block.pooled);wrap.append(text('h4',`${label}${primary&&label==='6M'?' · primary':''}`));const rows=block.cohorts.map(row=>[`${row.anchor} · ${row.run_id.slice(-8)}`,number(row.observation?.names),...measures.map(m=>scoreValue(data,m,row.observation?.[m]))]);rows.push(['Mean','',...measures.map(m=>{const p=block.pooled[m];return p.mean==null?'—':`${scoreValue(data,m,p.mean)}${p.newey_west_t==null?'':` (t ${Number(p.newey_west_t).toFixed(2)})`}`;})]);wrap.append(evidenceTable(['Cohort','Names',...measures.map(m=>data.labels[m]||m)],rows));const split=block.market_split;if(split)wrap.append(text('div',`Reported only: mean ${data.labels[split.measure]||split.measure} ${scoreValue(data,split.measure,split.spy_rose.mean)} over ${split.spy_rose.observations} cohorts when SPY rose, ${scoreValue(data,split.measure,split.spy_fell.mean)} over ${split.spy_fell.observations} when it fell.`,'subtle'));}return wrap;}
+    async function loadForward(){
+      const data=await api('/api/forward-tests');
+      $('forwardUnavailable').hidden=data.available;$('forwardContent').hidden=!data.available;
+      if(!data.available){$('forwardUnavailable').textContent=data.message;$('forwardSummary').textContent='No scorecard yet.';return;}
+      $('forwardSummary').textContent=`Scorecard of ${date(data.generated_at)} · refreshed by each monthly cycle and by python main.py --scorecard · readings before 12 cohorts are provisional`;
+      $('forwardTable').replaceChildren(evidenceTable(['Test','Counted cohorts','Resolved at 6M','Status','Next result'],data.tests.map(t=>[t.title,`${t.cohorts_counted} of ${data.required_cohorts}`,number(t.cohorts_resolved_at_primary),verdictChip(t),t.next_result?`${t.next_result.horizon} on ${date(t.next_result.date+'T12:00:00')}`:'first cohort not frozen yet'])));
+      const details=$('forwardDetails');details.replaceChildren();
+      for(const test of data.tests){const box=document.createElement('details');const head=document.createElement('summary');head.append(text('span',test.title),verdictChip(test));box.append(head);
+        box.append(text('div',`Rule: ${test.rule}. ${test.decision_due?`Decision when the 12th counted cohort reaches 6M, on ${date(test.decision_due+'T12:00:00')}.`:'Decision once 12 counted cohorts reach 6M (around April 2028).'}`,'subtle'));
+        box.append(text('h4','Criteria at 6M'),evidenceTable(['Criterion','So far','Met'],test.criteria.map(c=>[c.criterion,c.so_far,c.met==null?'—':`${c.met?'yes':'no'}${test.provisional?' (provisional)':''}`])));
+        box.append(horizonTables(data,test,true));
+        if(test.not_counted?.length){box.append(text('h4','Not counted'));const list=document.createElement('ul');for(const c of test.not_counted){const readings=Object.entries(c.readings||{}).map(([label,o])=>o?`${label}: ${Object.entries(o).filter(([k,v])=>k!=='names'&&typeof v==='number').map(([k,v])=>`${data.labels[k]||k} ${scoreValue(data,k,v)}`).join(', ')}`:`${label}: no data`).join('; ');list.append(text('li',`${c.anchor} · ${c.run_id}: ${c.reason}${readings?`. ${readings}`:''}`));}box.append(list);}
+        details.append(box);}
+      for(const item of data.reported||[]){const box=document.createElement('details');const head=document.createElement('summary');head.append(text('span',item.title),chip('Reported only','official'));box.append(head,text('div',item.note,'subtle'),horizonTables(data,item,false));details.append(box);}
+    }
+    async function loadLargeCaps(){
+      const data=await api('/api/large-caps?'+new URLSearchParams({run_id:$('runSelect').value}));
+      $('largeCapUnavailable').hidden=data.available;$('largeCapContent').hidden=!data.available;
+      if(!data.available){$('largeCapUnavailable').textContent=data.message;$('largeCapSummary').textContent='No large-cap cohort yet.';return;}
+      const counting=data.counting||{};const counts=counting.known?(counting.counted?'counts toward the test':`not counted: ${counting.note}`):counting.note;
+      $('largeCapSummary').textContent=`${data.fallback_from_run_id?'No cohort for this snapshot; showing the newest · ':''}Run ${data.run_id} · scored on ${date(data.signal_date+'T12:00:00')}, frozen ${date(data.frozen_at)} · ${number(data.candidate_count)} companies above $10B · ${counts}`;
+      const stats=$('largeCapStats');stats.replaceChildren();
+      if(data.horizons.length){for(const label of data.horizons){const o=data.summary[label]||{};stats.append(marketStat(`${label} top 25 vs SPY`,pctText(o.top_25_mean_excess),`median ${pctText(o.top_25_median_excess)} · SPY ${pctText(o.spy_return)} · winner share ${plainPct(o.top_25_winner_share)}`));}}
+      else{const next=HORIZONS.find(label=>data.eligible_at?.[label]);stats.append(marketStat('First result',next?`${next} on ${date(data.eligible_at[next]+'T12:00:00')}`:'—','measured against SPY'),marketStat('6M result',data.eligible_at?.['6M']?date(data.eligible_at['6M']+'T12:00:00'):'—','the horizon the test is judged on'));}
+      const body=$('largeCapRows');body.replaceChildren();
+      const pct=value=>value==null?'—':pctText(value*100);const pts=value=>value==null?'—':`${value>0?'+':''}${number(value*100)} pts`;
+      for(const row of data.rows){const tr=document.createElement('tr');tr.dataset.ticker=row.ticker;
+        const inputs=row.inputs_present===row.inputs_total?text('span',`${row.inputs_present}/${row.inputs_total}`):chip(row.inputs_present<=1&&row.momentum!=null?'momentum only':`${row.inputs_present}/${row.inputs_total}`,'gate');
+        const v3=row.v3_excluded?chip('excluded','excluded'):text('span',number(row.score_v3));
+        const cells=[[row.rank,''],[row.ticker,'ticker'],[row.company_name,''],[row.sector,''],[row.market_cap==null?'—':`$${number(Math.round(row.market_cap/1e9))}B`,''],[number(row.score),''],[pct(row.revenue_growth),''],[pts(row.revenue_acceleration),''],[pts(row.gross_margin_change),''],[pct(row.momentum),'']];
+        for(const [value,className] of cells)tr.append(text('td',value,className));
+        for(const node of [inputs,v3]){const td=document.createElement('td');td.append(node);tr.append(td);}
+        for(const label of HORIZONS){const o=row.outcomes[label]||{};const value=o.excess_return_percent;tr.append(text('td',value!=null?pctText(value):o.status==='pending'?'pending':o.status==='unresolved_stale'?'stopped trading':labelize(o.status),signClass(value)));}
+        body.append(tr);}
+      $('largeCapNote').textContent=`${data.interpretation_warning??''} Inputs shows how many of the four improvement-v1 inputs the name had; a name missing fundamentals is ranked on what it has, sometimes momentum alone. Returns are against SPY over each horizon and decide nothing until 12 cohorts reach 6M.`;
+    }
     async function loadEvidence(){
       const data=await api('/api/evidence?'+new URLSearchParams({run_id:$('runSelect').value}));
       $('evidenceUnavailable').hidden=data.available;$('evidenceContent').hidden=!data.available;
@@ -469,11 +530,11 @@
       }catch(error){notify(error.message);}}
     $('refreshButton').addEventListener('click',()=>loadCandidates().catch(error=>notify(error.message))); $('searchFilter').addEventListener('keydown',event=>{if(event.key==='Enter') $('refreshButton').click();});
     $('moonshotApply').addEventListener('click',()=>loadMoonshots().catch(error=>notify(error.message)));$('moonshotSearch').addEventListener('keydown',event=>{if(event.key==='Enter')$('moonshotApply').click();});$('moonshotRows').addEventListener('click',event=>{const row=event.target.closest('tr[data-ticker]');if(row)openMoonshot(row.dataset.ticker);});
-    $('queueApply').addEventListener('click',()=>loadQueue().catch(error=>notify(error.message)));$('queueSearch').addEventListener('keydown',event=>{if(event.key==='Enter')$('queueApply').click();});for(const id of ['queueScreen','queueSort','queueCountry','queueSector'])$(id).addEventListener('change',()=>$('queueApply').click());$('queueMetrics').addEventListener('click',event=>{const card=event.target.closest('[data-screen]');if(!card)return;$('queueScreen').value=card.dataset.screen;$('queueApply').click();});$('queueRows').addEventListener('click',event=>{const track=event.target.closest('button[data-watch]');if(track){addToWatchlist(track.dataset.watch).catch(error=>notify(error.message));return;}const row=event.target.closest('tr[data-ticker]');if(row)openTicker(row.dataset.ticker);});$('runSelect').addEventListener('change',()=>Promise.all([loadMarket(),loadQueue(),loadEvidence()]).catch(error=>notify(error.message)));
+    $('queueApply').addEventListener('click',()=>loadQueue().catch(error=>notify(error.message)));$('queueSearch').addEventListener('keydown',event=>{if(event.key==='Enter')$('queueApply').click();});for(const id of ['queueScreen','queueSort','queueCountry','queueSector'])$(id).addEventListener('change',()=>$('queueApply').click());$('queueMetrics').addEventListener('click',event=>{const card=event.target.closest('[data-screen]');if(!card)return;$('queueScreen').value=card.dataset.screen;$('queueApply').click();});$('queueRows').addEventListener('click',event=>{const track=event.target.closest('button[data-watch]');if(track){addToWatchlist(track.dataset.watch).catch(error=>notify(error.message));return;}const row=event.target.closest('tr[data-ticker]');if(row)openTicker(row.dataset.ticker);});$('runSelect').addEventListener('change',()=>Promise.all([loadMarket(),loadQueue(),loadEvidence(),loadLargeCaps()]).catch(error=>notify(error.message)));
     $('compareButton').addEventListener('click',loadComparison);$('compareTickers').addEventListener('keydown',event=>{if(event.key==='Enter')loadComparison();});
     $('candidateRows').addEventListener('click',event=>{const track=event.target.closest('button[data-watch]');if(track){addToWatchlist(track.dataset.watch).catch(error=>notify(error.message));return;}const row=event.target.closest('tr[data-ticker]');if(row)openTicker(row.dataset.ticker);});
     $('watchlistSelect').addEventListener('change',renderWatchlist);$('createWatchlist').addEventListener('click',()=>createWatchlist($('watchlistName').value).catch(error=>notify(error.message)));$('watchlistName').addEventListener('keydown',event=>{if(event.key==='Enter')$('createWatchlist').click();});$('addWatchTicker').addEventListener('click',()=>addToWatchlist($('watchTicker').value).catch(error=>notify(error.message)));$('watchTicker').addEventListener('keydown',event=>{if(event.key==='Enter')$('addWatchTicker').click();});$('deleteWatchlist').addEventListener('click',async()=>{const watchlist=activeWatchlist();if(!watchlist||!confirm(`Delete ${watchlist.name}?`))return;try{await api(`/api/watchlists/${encodeURIComponent(watchlist.id)}`,{method:'DELETE'});await loadWatchlists();notify('Watchlist deleted');}catch(error){notify(error.message);}});$('watchlistRows').addEventListener('click',async event=>{const remove=event.target.closest('button[data-remove]');if(remove){event.stopPropagation();const watchlist=activeWatchlist();try{await api(`/api/watchlists/${encodeURIComponent(watchlist.id)}/items/${encodeURIComponent(remove.dataset.remove)}`,{method:'DELETE'});await loadWatchlists(watchlist.id);notify(`${remove.dataset.remove} removed`);}catch(error){notify(error.message);}return;}const row=event.target.closest('tr[data-ticker]');if(row)openTicker(row.dataset.ticker);});$('runSelect').addEventListener('change',()=>Promise.all([loadCandidates(),loadMoonshots(),loadWatchlists()]).catch(error=>notify(error.message)));$('closeDialog').addEventListener('click',()=>$('tickerDialog').close());
-    Promise.all([loadOverview()]).then(()=>Promise.all([loadCandidates(),loadMoonshots(),loadWatchlists()])).catch(error=>notify(error.message)); loadWeekly().catch(error=>notify(error.message)); Promise.all([loadOverview()]).then(()=>Promise.all([loadMarket(),loadQueue(),loadEvidence()])).catch(error=>notify(error.message));
+    Promise.all([loadOverview()]).then(()=>Promise.all([loadCandidates(),loadMoonshots(),loadWatchlists()])).catch(error=>notify(error.message)); loadWeekly().catch(error=>notify(error.message)); Promise.all([loadOverview()]).then(()=>Promise.all([loadMarket(),loadQueue(),loadEvidence(),loadLargeCaps()])).catch(error=>notify(error.message)); loadForward().catch(error=>notify(error.message));
   </script>
 </body>
 </html>
