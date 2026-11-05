@@ -1764,6 +1764,48 @@ acquisition at step 5. It is the procedure under forward test, so it was
 left alone; the hint carries its own note. Scores, ranks and the queue are
 unchanged.
 
+## 2026-11-05: One scorecard for the forward tests, and how it reads the rules
+
+**Decision.** `--scorecard` (`src/scorecard.py`) pools every resolved cohort
+and applies the four pre-registered rules: defensive-v1, the bank lane, the
+AI review veto, and large-cap-v1. The monthly resolve step refreshes it. It
+changes no rule. Where a rule left a detail open, the reading below is fixed
+now, before any counted cohort exists:
+
+- **Which cohorts count.** One per calendar month of the cohort's anchor (the
+  first, if a month has two), from November 2026, the first 12. Large caps
+  also must fall in Nov 2026 to Oct 2027 and be frozen within 7 days of
+  their run. Excluded cohorts, such as the Oct 19 large-cap backfill, are
+  listed with the reason and kept out of the pooled numbers.
+- **"In at least 7 of 12".** A cohort wins when its value is above zero. A
+  cohort with no value counts as not winning: an AI-review month with no
+  `avoid` names, or a month with no real reviews.
+- **Newey-West t.** It uses the backtest's lags (5 at 6M). It needs lags + 3
+  cohorts, so no t is shown before 8 cohorts at 6M, and a t-criterion
+  counts as unmet until then.
+- **Large-cap top 25.** Its return is the equal-weight mean excess over SPY
+  of the names that resolved. Names that stopped trading (for example after
+  a takeover) are left out and counted. Winner share is the share of those
+  names whose excess is at or above the band's (n // 10)-th best.
+  - v3's top 25 is the 25 highest frozen v3 scores within the band.
+- **AI review, "within the v3 lane".** Only v3-lane names are reviewed, so
+  this holds by construction. It would need its own measure if bank-lane
+  names were ever reviewed.
+- **Outcomes.**
+  - Each test passes only if every criterion is met.
+  - Otherwise it is retired if its retirement condition holds. The bank lane
+    is always kept or retired.
+  - Otherwise it is `inconclusive`.
+  - Before 12 counted cohorts resolve at 6M, the status is `watching` and
+    every reading is provisional.
+
+**v3 and Moonshot** have no forward pass rule, so they are reported
+(v3's rank correlation, its challenger's, and the Q5 minus Q1 median),
+never judged.
+
+**Today.** No counted cohort exists yet. The first is the Nov 16 cycle, whose
+6M horizon resolves around May 2027.
+
 ## Standing caveats that gate any promotion to "official"
 
 - **Survivorship.** The backtest's universe is chosen point in time from

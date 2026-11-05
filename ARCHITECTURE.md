@@ -168,6 +168,19 @@ its rank correlation with realized excess returns and its quintile ladder on
 the names it scored, and a head-to-head on the names all of them scored, so a
 coverage difference cannot pass for a difference in skill.
 
+Forward-test scorecard (`src/scorecard.py`, `--scorecard`): read every frozen
+baseline and its latest resolution, pick the cohorts each pre-registered rule
+counts (monthly from November 2026, one per month, the first 12; large caps
+also within the Nov 2026 to Oct 2027 window and frozen within 7 days), and
+pool them per horizon as a mean, a Newey-West t (the backtest's lags, 5 at
+6M) and a count of positive cohorts. Each test's criteria are evaluated at
+6M; until 12 counted cohorts have resolved there, readings are marked
+provisional and the status stays `watching`. Per-cohort figures come from the
+resolver, except the large-cap top 25's equal-weight excess and winner share,
+which are computed from the resolved names. v3 and Moonshot, which have no
+pass rule, are reported only. The monthly resolve step rewrites
+`data/exports/forward_scorecard.md` and `.json` after resolving. It only reads.
+
 Market context (`src/market_context.py`, `--market-context`): describe the
 market at a run's anchor from daily closes the price source already serves:
 index trend and drawdown, the VIX, Treasury yields, a credit proxy, sector

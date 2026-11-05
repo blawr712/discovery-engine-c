@@ -159,6 +159,21 @@ beside it. `data/exports/large_cap_cohort_RUN_ID.md` lists the top 25.
 SPY. The judging rule is in DECISIONS.md (2026-11-04); the first decision is
 around April 2028. The top 25 is a list to research, not a recommendation.
 
+One scorecard follows every forward test:
+
+```powershell
+python main.py --scorecard
+```
+
+It reads every frozen cohort and its latest resolution, counts the cohorts
+each rule in DECISIONS.md allows, and pools them: the mean per cohort, a
+Newey-West t, and how many cohorts came out positive. Each test is shown
+against its criteria at 6M with a status of `watching` until 12 counted
+cohorts have resolved there (around April 2028); the readings before then are
+provisional. v3 and Moonshot are reported without a verdict, because no pass
+rule was set for them. The monthly cycle rewrites
+`data/exports/forward_scorecard.md` each time it resolves a horizon.
+
 Live runs keep insider signals current. The SEC's quarterly insider data
 sets are published months late, so each tradeable U.S. company's own Form 4
 filings made since the last published quarter are read from EDGAR, cached for

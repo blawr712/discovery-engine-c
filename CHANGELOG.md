@@ -279,6 +279,12 @@
   data; its frozen cohorts are untouched
 - Deleted 21,695 superseded SEC extract cache files (versions 1 to 5,
   4.1 GB); only `sec-facts-6` is read
+- Added `--scorecard` (`src/scorecard.py`): one report for every forward
+  test. It counts the cohorts each pre-registered rule allows, pools them
+  (mean, Newey-West t, positive cohorts) at every horizon, and checks the
+  defensive, bank-lane, AI-review and large-cap criteria at 6M, marked
+  provisional until 12 cohorts resolve. v3 and Moonshot are reported only.
+  The monthly resolve step refreshes it
 - Added a large-cap forward test. `--freeze-large-caps RUN_ID`
   (`src/large_cap_cohort.py`) scores a run's companies above $10B on its last
   session with the backtest's code (new `as_of` setting) and freezes a

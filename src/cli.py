@@ -77,6 +77,12 @@ def parse_args(arguments: Sequence[str] | None = None) -> argparse.Namespace:
         "freeze a large-cap forward cohort (top 25 by improvement-v1)",
     )
     selection.add_argument(
+        "--scorecard",
+        action="store_true",
+        help="pool every resolved forward cohort and apply each forward test's "
+        "pre-registered rule (reads files only)",
+    )
+    selection.add_argument(
         "--market-context",
         metavar="RUN_ID",
         help="measure and export market conditions at a completed run's anchor "

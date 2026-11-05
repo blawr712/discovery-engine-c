@@ -246,6 +246,9 @@ def main(arguments=None):
     if args.freeze_large_caps:
         freeze_large_cap_cohort(args.freeze_large_caps)
         return
+    if args.scorecard:
+        scorecard_command()
+        return
     if args.market_context:
         market_context_command(args.market_context)
         return
@@ -716,9 +719,13 @@ def run_monthly(
             context.outputs.setdefault("resolved", []).append(
                 {**entry, "summary": _resolution_headline(entry)}
             )
+        try:
+            scorecard_command()
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            context.warnings.append(f"scorecard not updated: {error}")
         if failures:
             raise RuntimeError("; ".join(failures))
-        return {"detail": f"{len(due)} baseline(s) resolved"}
+        return {"detail": f"{len(due)} baseline(s) resolved; scorecard updated"}
 
     try:
         with keep_awake() as awake:
@@ -1353,6 +1360,25 @@ def export_market_context(snapshot: dict, run_id: str) -> dict:
         "market_context_json_path": str(json_path),
         "market_context_markdown_path": str(markdown_path),
     }
+
+
+def scorecard_command() -> dict:
+    """Pool every resolved forward cohort against its pre-registered rule."""
+    from src.scorecard import write_scorecard
+
+    written = write_scorecard(OUTPUT_DIR)
+    card = written["card"]
+    print("Forward-test scorecard (no decision before 12 counted cohorts resolve at 6M)")
+    for test in card["tests"]:
+        upcoming = test["next_result"]
+        print(
+            f"  {test['title']}: {test['cohorts_counted']} of {card['required_cohorts']} "
+            f"cohorts counted, {test['cohorts_resolved_at_primary']} resolved at 6M; "
+            f"{test['verdict'] or test['status']}"
+            + (f"; next {upcoming['horizon']} on {upcoming['date']}" if upcoming else "")
+        )
+    print(f"Scorecard: {written['markdown_path']}")
+    return written
 
 
 def market_context_command(run_id: str) -> None:
