@@ -170,8 +170,10 @@ each rule in DECISIONS.md allows, and pools them: the mean per cohort, a
 Newey-West t, and how many cohorts came out positive. Each test is shown
 against its criteria at 6M with a status of `watching` until 12 counted
 cohorts have resolved there (around April 2028); the readings before then are
-provisional. v3 and Moonshot are reported without a verdict, because no pass
-rule was set for them. The monthly cycle rewrites
+provisional. v3 is judged as a screen: whether its ranking predicts 6M
+returns, and whether passing names beat rejected ones. The v3.0 challenger is
+judged against it on the same names. Moonshot is reported without a verdict.
+The monthly cycle rewrites
 `data/exports/forward_scorecard.md` each time it resolves a horizon.
 
 Live runs keep insider signals current. The SEC's quarterly insider data

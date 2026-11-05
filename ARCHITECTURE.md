@@ -176,9 +176,12 @@ pool them per horizon as a mean, a Newey-West t (the backtest's lags, 5 at
 6M) and a count of positive cohorts. Each test's criteria are evaluated at
 6M; until 12 counted cohorts have resolved there, readings are marked
 provisional and the status stays `watching`. Per-cohort figures come from the
-resolver, except the large-cap top 25's equal-weight excess and winner share,
-which are computed from the resolved names. v3 and Moonshot, which have no
-pass rule, are reported only. The monthly resolve step rewrites
+resolver, except v3's screen groups (passing against rejected, the rank
+correlation over ranked names, the challenger on the same names) and the
+large-cap top 25's equal-weight excess and winner share, which are computed
+from the resolved names. v3 tests count only cohorts scored by
+`V3_VERSION`. Moonshot, which has no pass rule, is reported only. The
+monthly resolve step rewrites
 `data/exports/forward_scorecard.md` and `.json` after resolving. It only reads.
 
 Market context (`src/market_context.py`, `--market-context`): describe the

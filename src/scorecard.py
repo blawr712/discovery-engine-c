@@ -14,8 +14,8 @@ same month, a large-cap cohort frozen late) are listed and kept out of the
 pooled numbers.
 
 Every per-cohort figure comes from the resolver (``src.baseline_resolution``
-and ``src.ai_review_resolution``) except the large-cap test's, which needs
-the top 25 and its winner share and is computed here from the resolved
+and ``src.ai_review_resolution``) except the v3 and large-cap tests', which
+need groups the resolver does not report and are computed here from the resolved
 names. This module only reads files.
 """
 
@@ -30,6 +30,7 @@ import re
 import statistics
 import tempfile
 
+from src.baseline_resolution import _spearman
 from src.model_tests import NEWEY_WEST_LAGS, newey_west_t
 
 
@@ -43,6 +44,12 @@ T_NEEDED = 2.0
 WINNER_SHARE_NEEDED = 10.0
 LARGE_CAP_TOP_N = 25
 LARGE_CAP_MAX_FREEZE_LAG_DAYS = 7
+# The v3 under test. A different version starts a fresh record.
+V3_VERSION = "v3.2-shadow-composite"
+V3_RANKED = ("passes", "low_v3_quintile")
+V3_REJECTED = ("low_v3_quintile", "rejected_by_filters")
+MINIMUM_IC_NAMES = 50
+MINIMUM_GROUP_NAMES = 5
 
 BASELINE_PREFIXES = {
     "moonshot": "moonshot_forward_baseline",
@@ -249,24 +256,74 @@ def large_cap_observation(cohort: dict, label: str) -> dict | None:
 
 
 def v3_observation(cohort: dict, label: str) -> dict | None:
-    """Score v3 and its frozen challenger over the whole research cohort."""
-    comparison = ((cohort["resolution"] or {}).get("horizons") or {}).get(label, {}).get(
-        "model_comparison"
-    ) or {}
-    v3 = comparison.get("score_v3")
-    if not v3:
+    """Score v3 as a screen, and its frozen challenger on the same names.
+
+    The rank correlation is over the names v3 ranked (``passes`` and
+    ``low_v3_quintile``). Passing names are the v3 lane; rejected names are
+    the low quintiles and the names its filters exclude. Banks, funds,
+    illiquid, duplicate and unscored names are in neither group. Cohorts
+    frozen before screen statuses existed fall back to every name with a v3
+    score, for reading only; no such cohort is counted.
+    """
+    resolution = cohort["resolution"] or {}
+    if label not in (resolution.get("horizons") or {}):
         return None
-    ladder = {q["quintile"]: q.get("median_excess_percent") for q in v3.get("quintiles") or []}
-    spread = (
-        round(ladder[5] - ladder[1], 2)
-        if isinstance(ladder.get(5), (int, float)) and isinstance(ladder.get(1), (int, float))
-        else None
+    candidates = resolution.get("candidates") or []
+    rows = []
+    for candidate in candidates:
+        horizon = (candidate.get("horizons") or {}).get(label) or {}
+        if horizon.get("status") == "resolved" and "excess_return_percent" in horizon:
+            rows.append((candidate, float(horizon["excess_return_percent"]), horizon))
+    if not rows:
+        return None
+    with_status = any(candidate.get("screen_status") for candidate in candidates)
+
+    def score(candidate, name):
+        value = (candidate.get("scores") or {}).get(name)
+        return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+
+    ranked = [
+        row for row in rows
+        if score(row[0], "score_v3") is not None
+        and (not with_status or row[0].get("screen_status") in V3_RANKED)
+    ]
+    v3_ic = (
+        _spearman([score(c, "score_v3") for c, _, _ in ranked], [e for _, e, _ in ranked])
+        if len(ranked) >= MINIMUM_IC_NAMES else None
     )
+    both = [row for row in ranked if score(row[0], "score_v3_challenger") is not None]
+    common_v3 = common_challenger = None
+    if len(both) >= MINIMUM_IC_NAMES:
+        outcomes = [e for _, e, _ in both]
+        common_v3 = _spearman([score(c, "score_v3") for c, _, _ in both], outcomes)
+        common_challenger = _spearman([score(c, "score_v3_challenger") for c, _, _ in both], outcomes)
+    passing = [e for c, e, _ in rows if c.get("screen_status") == "passes"]
+    rejected = [e for c, e, _ in rows if c.get("screen_status") in V3_REJECTED]
+    enough = len(passing) >= MINIMUM_GROUP_NAMES and len(rejected) >= MINIMUM_GROUP_NAMES
+    passing_median = round(statistics.median(passing), 2) if enough else None
+    rejected_median = round(statistics.median(rejected), 2) if enough else None
+    spy = [
+        float(horizon["benchmark_return_percent"]) for candidate, _, horizon in rows
+        if candidate.get("benchmark") == "SPY"
+        and isinstance(horizon.get("benchmark_return_percent"), (int, float))
+    ]
     return {
-        "names": v3.get("resolved"),
-        "v3_ic": v3.get("information_coefficient"),
-        "challenger_ic": (comparison.get("score_v3_challenger") or {}).get("information_coefficient"),
-        "q5_minus_q1_median": spread,
+        "names": len(ranked),
+        "v3_ic": v3_ic,
+        "passes_median": passing_median,
+        "rejected_median": rejected_median,
+        "passes_minus_rejected_median": (
+            round(passing_median - rejected_median, 2) if enough else None
+        ),
+        "passes": len(passing),
+        "rejected": len(rejected),
+        "challenger_ic": common_challenger,
+        "v3_ic_same_names": common_v3,
+        "challenger_minus_v3_ic": (
+            round(common_challenger - common_v3, 4)
+            if common_v3 is not None and common_challenger is not None else None
+        ),
+        "spy_return": round(statistics.median(spy), 2) if spy else None,
     }
 
 
@@ -286,6 +343,27 @@ def moonshot_observation(cohort: dict, label: str) -> dict | None:
 
 
 # --- The tests -------------------------------------------------------------
+
+def _v3_screen_rule(pooled: dict) -> tuple[list[dict], str | None]:
+    ic, spread = pooled["v3_ic"], pooled["passes_minus_rejected_median"]
+    criteria = [
+        _criterion("Mean rank correlation over the names v3 ranked above 0 with Newey-West t of at least 2",
+                   _mean_and_t(ic), _positive_and_significant(ic)),
+        _criterion(f"Passing names beat rejected names on median excess in at least {WINS_NEEDED} of {REQUIRED_COHORTS}",
+                   _wins(spread), _enough_wins(spread)),
+    ]
+    retire = _above(0, ic["mean"])
+    return criteria, "retire or rework v3: mean rank correlation is negative" if retire else None
+
+
+def _v3_challenger_rule(pooled: dict) -> tuple[list[dict], str | None]:
+    difference = pooled["challenger_minus_v3_ic"]
+    criteria = [
+        _criterion("v3.0's rank correlation beats v3.2's on the same names on average, with t of at least 2",
+                   _mean_and_t(difference), _positive_and_significant(difference)),
+    ]
+    return criteria, None
+
 
 def _defensive_rule(pooled: dict) -> tuple[list[dict], str | None]:
     ic, diff, spread = pooled["defensive_ic"], pooled["defensive_minus_v3_ic"], pooled[
@@ -354,6 +432,33 @@ def _large_cap_rule(pooled: dict) -> tuple[list[dict], str | None]:
 
 TESTS = (
     {
+        "name": "v3_screen",
+        "title": "Score v3 as the screen (v3.2)",
+        "rule": "DECISIONS.md, 2026-11-05",
+        "kind": "research",
+        "model_version": V3_VERSION,
+        "observe": v3_observation,
+        "measures": (
+            "v3_ic", "passes_minus_rejected_median", "passes_median", "rejected_median", "spy_return",
+        ),
+        "market_split": "v3_ic",
+        "judge": _v3_screen_rule,
+        "pass": "keep v3 as the screen",
+        "neither": "inconclusive: v3 stays the screen, flagged unproven",
+    },
+    {
+        "name": "v3_challenger",
+        "title": "v3.0 challenger against v3.2",
+        "rule": "DECISIONS.md, 2026-11-05",
+        "kind": "research",
+        "model_version": V3_VERSION,
+        "observe": v3_observation,
+        "measures": ("challenger_minus_v3_ic", "challenger_ic", "v3_ic_same_names"),
+        "judge": _v3_challenger_rule,
+        "pass": "replace v3.2 with v3.0",
+        "neither": "v3.2 stays",
+    },
+    {
         "name": "defensive",
         "title": "Defensive ordering inside the screen (defensive-v1)",
         "rule": "DECISIONS.md, 2026-10-26",
@@ -405,14 +510,6 @@ TESTS = (
 
 REPORTED = (
     {
-        "name": "v3",
-        "title": "Score v3 across the research cohort",
-        "note": "No pass rule was fixed for v3's forward record; this is reported only.",
-        "kind": "research",
-        "observe": v3_observation,
-        "measures": ("v3_ic", "challenger_ic", "q5_minus_q1_median"),
-    },
-    {
         "name": "moonshot",
         "title": "Moonshot selected against control",
         "note": "Reported only.",
@@ -429,6 +526,7 @@ def counted_cohorts(cohorts: list[dict], test: dict) -> tuple[list[dict], list[d
     """The cohorts a test's rule counts, and the others with the reason."""
     last_month = test.get("last_month")
     max_lag = test.get("max_freeze_lag_days")
+    version = test.get("model_version")
     counted, excluded, months = [], [], set()
     for cohort in sorted(
         (c for c in cohorts if c["kind"] == test["kind"]), key=lambda c: c["baseline_as_of"],
@@ -438,6 +536,8 @@ def counted_cohorts(cohorts: list[dict], test: dict) -> tuple[list[dict], list[d
             reason = "frozen before the test started"
         elif last_month and cohort["month"] > last_month:
             reason = "after the counted window"
+        elif version and cohort["model_version"] != version:
+            reason = f"scored by {cohort['model_version']}, not {version}"
         elif max_lag is not None and _days_between(cohort["baseline_as_of"], cohort["frozen_at"]) > max_lag:
             reason = f"frozen more than {max_lag} days after its run"
         elif cohort["month"] in months:
@@ -539,7 +639,20 @@ def _horizon_block(cohorts: list[dict], test: dict, label: str) -> dict:
         measure: pool([(row["observation"] or {}).get(measure) for row in rows], label)
         for measure in test["measures"]
     }
-    return {"cohorts_resolved": len(rows), "cohorts": rows, "pooled": pooled}
+    block = {"cohorts_resolved": len(rows), "cohorts": rows, "pooled": pooled}
+    measure = test.get("market_split")
+    if measure:
+        # Reported only: does the result depend on which way the market went?
+        def side(rose: bool) -> dict:
+            values = [
+                (row["observation"] or {}).get(measure) for row in rows
+                if isinstance((row["observation"] or {}).get("spy_return"), (int, float))
+                and ((row["observation"]["spy_return"] > 0) == rose)
+            ]
+            return pool(values, label)
+
+        block["market_split"] = {"measure": measure, "spy_rose": side(True), "spy_fell": side(False)}
+    return block
 
 
 def _not_counted(cohort: dict, test: dict) -> dict:
@@ -653,8 +766,14 @@ LABELS = {
     "v3_top_25_mean_excess": "v3 top 25 vs SPY (pts)",
     "v3_top_25_winner_share": "v3 top 25 winner share (%)",
     "v3_band_ic": "v3 band IC",
-    "challenger_ic": "v3.0 challenger IC",
-    "q5_minus_q1_median": "Q5 − Q1 (median, pts)",
+    "challenger_ic": "v3.0 IC (same names)",
+    "v3_ic_same_names": "v3.2 IC (same names)",
+    "challenger_minus_v3_ic": "v3.0 − v3.2 IC",
+    "passes_minus_rejected_median": "Passing − rejected (median, pts)",
+    "passes_median": "Passing median (%)",
+    "rejected_median": "Rejected median (%)",
+    "passes": "Passing names",
+    "rejected": "Rejected names",
     "selected_minus_control_median": "Selected − control (median, pts)",
     "selected_minus_control_win_rate": "Selected − control (win rate, pts)",
 }
@@ -745,6 +864,14 @@ def _cohort_tables(test: dict) -> list[str]:
                 for m in measures
             ) + " |"
         )
+        split = block.get("market_split")
+        if split:
+            name = LABELS.get(split["measure"], split["measure"])
+            parts = [
+                f"{when}: {_cell(split[key]['mean'], split['measure'])} over {split[key]['observations']} cohorts"
+                for key, when in (("spy_rose", "SPY rose"), ("spy_fell", "SPY fell"))
+            ]
+            lines += ["", f"Reported only, mean {name} when " + "; when ".join(parts) + "."]
     return lines
 
 
@@ -757,8 +884,11 @@ def _reading(observation: dict | None) -> str:
     )
 
 
-RANK_CORRELATIONS = {"defensive_ic", "v3_ic", "defensive_minus_v3_ic", "band_ic", "v3_band_ic", "challenger_ic"}
-COUNTS = {"avoid", "clear_and_caution"}
+RANK_CORRELATIONS = {
+    "defensive_ic", "v3_ic", "defensive_minus_v3_ic", "band_ic", "v3_band_ic", "challenger_ic",
+    "v3_ic_same_names", "challenger_minus_v3_ic",
+}
+COUNTS = {"avoid", "clear_and_caution", "passes", "rejected"}
 
 
 def _cell(value, measure: str = "") -> str:

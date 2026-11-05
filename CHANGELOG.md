@@ -283,8 +283,14 @@
   test. It counts the cohorts each pre-registered rule allows, pools them
   (mean, Newey-West t, positive cohorts) at every horizon, and checks the
   defensive, bank-lane, AI-review and large-cap criteria at 6M, marked
-  provisional until 12 cohorts resolve. v3 and Moonshot are reported only.
-  The monthly resolve step refreshes it
+  provisional until 12 cohorts resolve. Moonshot is reported only. The
+  monthly resolve step refreshes it
+- Fixed a forward rule for Score v3 (DECISIONS.md, 2026-11-05) and added it
+  to the scorecard: v3.2 is kept as the screen only if its 6M rank
+  correlation is positive with t of at least 2 and passing names beat
+  rejected ones in at least 7 of 12 cohorts; v3.0 replaces it only if it wins
+  on the same names with t of at least 2. Results are also split by whether
+  SPY rose or fell, for reading only
 - Added a large-cap forward test. `--freeze-large-caps RUN_ID`
   (`src/large_cap_cohort.py`) scores a run's companies above $10B on its last
   session with the backtest's code (new `as_of` setting) and freezes a

@@ -1767,8 +1767,8 @@ unchanged.
 ## 2026-11-05: One scorecard for the forward tests, and how it reads the rules
 
 **Decision.** `--scorecard` (`src/scorecard.py`) pools every resolved cohort
-and applies the four pre-registered rules: defensive-v1, the bank lane, the
-AI review veto, and large-cap-v1. The monthly resolve step refreshes it. It
+and applies the pre-registered rules: defensive-v1, the bank lane, the AI
+review veto, large-cap-v1, and (from the entry below) v3 and its challenger. The monthly resolve step refreshes it. It
 changes no rule. Where a rule left a detail open, the reading below is fixed
 now, before any counted cohort exists:
 
@@ -1799,12 +1799,75 @@ now, before any counted cohort exists:
   - Before 12 counted cohorts resolve at 6M, the status is `watching` and
     every reading is provisional.
 
-**v3 and Moonshot** have no forward pass rule, so they are reported
-(v3's rank correlation, its challenger's, and the Q5 minus Q1 median),
-never judged.
+**Moonshot** has no forward pass rule, so it is reported, never judged.
 
 **Today.** No counted cohort exists yet. The first is the Nov 16 cycle, whose
 6M horizon resolves around May 2027.
+
+## 2026-11-05: Score v3's forward test, rules fixed before any counted cohort
+
+**Why.** v3 is the only screen in use, and every other forward test either
+runs inside it (defensive-v1, the AI review) or against it (the bank lane).
+Its weights were set on the decade they were backtested on, and the
+survivorship bounds leave its absolute returns open. It has had no rule for
+its own forward record, so whatever arrived could have been read as support.
+The one forward month seen so far (Sept 18, 1M rank correlation 0.32) came
+in a falling market, where v3's tilt toward calm stocks pays almost
+mechanically.
+
+**What is tested.** It tests v3 as a screen, which is how it is used and
+what the evidence supports. It does not test how its top names do: the
+backtest showed v3's top 25 is no better than the band beneath it.
+
+**The version.** `v3.2-shadow-composite`, the version frozen in research
+cohorts from November 2026. A cohort scored by any other version is not
+counted, and changing v3 starts a fresh record.
+
+**How it is judged.**
+- **Cohorts.** It counts the same research cohorts as the defensive test: the
+  first 12 monthly cohorts from November 2026, one per month. The Sept 18 and
+  Oct 19 cohorts are reported, but not counted. They were scored by v3.0, and
+  the Sept 18 result has already been seen.
+- **Horizon.** The primary horizon is 6M, judged once 12 counted cohorts have
+  resolved there, around April 2028. Earlier readings are for watching only.
+  1Y is reported alongside and cannot rescue a failed 6M test.
+- **Groups.** These use the screen statuses frozen with the cohort.
+  - Passing names are the v3 lane (`passes`).
+  - Rejected names are the low quintiles (`low_v3_quintile`) and names its
+    filters exclude (`rejected_by_filters`).
+  - Banks, funds, illiquid names, duplicates and names v3 cannot score are in
+    neither group.
+- **Keep v3 as the screen only if both hold:**
+  1. Its mean rank correlation with 6M excess return, over the names it ranked
+     (`passes` and `low_v3_quintile`), is above zero with a Newey-West t of at
+     least 2 (5 lags).
+  2. Passing names beat rejected names on median 6M excess in at least 7 of
+     the 12 cohorts.
+  - A cohort needs at least 50 ranked names for a rank correlation, and 5
+    names in each group for the comparison.
+- **Retire or rework v3** if the mean rank correlation is negative. The
+  engine would then have no validated small-cap screen, and the dashboard
+  would have to say so.
+- **Otherwise the result is inconclusive.** v3 stays the screen, flagged as
+  unproven.
+
+**The challenger, judged at the same time.** v3.0 is frozen beside v3.2 in
+every cohort. It replaces v3.2 only if its rank correlation beats v3.2's on
+the same names on average, with a Newey-West t of at least 2. Otherwise
+v3.2 stays. The two agree on most names, so "v3.2 stays" is the expected
+outcome.
+
+**Reported, not decided on.** The mean rank correlation is shown separately
+for cohorts where SPY rose and where it fell over the horizon. If v3 works
+only in falling markets, it is a defensive tilt rather than skill. That
+changes how far it can be relied on, but it is not a pass condition, because
+twelve months may not include both kinds of market.
+
+**Caveat.** Twelve overlapping 6M cohorts are a few independent observations
+from one stretch of market. A pass would be a reason to keep using v3, not
+proof that it works in every market.
+
+**Where.** `v3_screen` and `v3_challenger` in `src/scorecard.py`.
 
 ## Standing caveats that gate any promotion to "official"
 

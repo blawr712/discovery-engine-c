@@ -21,14 +21,15 @@ def _months(count, start=(2026, 11)):
             year, month = year + 1, 1
 
 
-def _cohort(kind, year, month, day=16, horizons=None, frozen_lag_days=0, resolution=None, run=None):
+def _cohort(kind, year, month, day=16, horizons=None, frozen_lag_days=0, resolution=None, run=None,
+            model_version="test"):
     anchor = datetime(year, month, day, 22, tzinfo=timezone.utc)
     baseline = {
         "run_id": run or f"{year}{month:02d}{day:02d}T220000Z-{kind[:4]:0<8}"[:26],
         "baseline_id": f"id-{kind}-{year}-{month}-{day}",
         "baseline_as_of": anchor.isoformat(),
         "frozen_at": (anchor + timedelta(days=frozen_lag_days)).isoformat(),
-        "model_version": "test",
+        "model_version": model_version,
         "candidates": [{"horizons": {
             label: {"eligible_at": (anchor + timedelta(days=days)).isoformat()}
             for label, days in {"1M": 30, "3M": 91, "6M": 182, "1Y": 365}.items()
@@ -227,6 +228,79 @@ class LargeCapTests(unittest.TestCase):
         test = _judged(cohorts, "large_cap")
         self.assertEqual(test["status"], "decided")
         self.assertTrue(test["verdict"].startswith("pass"))
+
+
+def _v3_resolution(seed=0, spy=3.0, noise=1.0):
+    """Ranked names whose outcomes follow v3, plus names outside the screen."""
+    import random
+
+    rng = random.Random(seed)
+    candidates = []
+
+    def add(ticker, status, v3, challenger, excess):
+        scores = {}
+        if v3 is not None:
+            scores["score_v3"] = v3
+        if challenger is not None:
+            scores["score_v3_challenger"] = challenger
+        candidates.append({
+            "ticker": ticker, "screen_status": status, "benchmark": "SPY", "scores": scores,
+            "horizons": {"6M": {"status": "resolved", "excess_return_percent": excess,
+                                "benchmark_return_percent": spy}},
+        })
+
+    for index in range(100):
+        v3 = float(index)
+        excess = index * 0.2 - 10 + rng.gauss(0, noise * 4)
+        add(f"R{index:03d}", "passes" if index >= 40 else "low_v3_quintile",
+            v3, v3 + rng.gauss(0, 60), excess)
+    for index in range(20):
+        add(f"X{index:03d}", "rejected_by_filters", None, None, -15.0 + index * 0.1)
+    for index in range(10):
+        # Illiquid names may carry a score; they are outside the screen test.
+        add(f"I{index:03d}", "below_liquidity_floor", float(index), None, 500.0)
+    return {"6M": {}, "candidates": candidates}
+
+
+class V3ScreenTests(unittest.TestCase):
+    def _cohort(self, year, month, **kwargs):
+        return _cohort("research", year, month, horizons=("6M",), resolution=_v3_resolution(**kwargs),
+                       model_version=sc.V3_VERSION)
+
+    def test_observation_uses_ranked_names_and_screen_groups_only(self):
+        observation = sc.v3_observation(self._cohort(2026, 11, noise=0.0), "6M")
+        self.assertEqual(observation["names"], 100)
+        self.assertEqual(observation["v3_ic"], 1.0)
+        self.assertEqual(observation["passes"], 60)
+        self.assertEqual(observation["rejected"], 60)
+        self.assertGreater(observation["passes_minus_rejected_median"], 5)
+        self.assertLess(observation["challenger_minus_v3_ic"], 0)
+        self.assertEqual(observation["v3_ic_same_names"], 1.0)
+        self.assertEqual(observation["spy_return"], 3.0)
+
+    def test_another_v3_version_is_not_counted(self):
+        cohorts = [
+            _cohort("research", 2026, 11, model_version="v3.0-shadow-composite"),
+            _cohort("research", 2026, 12, model_version=sc.V3_VERSION),
+        ]
+        counted, excluded = sc.counted_cohorts(cohorts, _test("v3_screen"))
+        self.assertEqual([c["month"] for c in counted], ["2026-12"])
+        self.assertEqual(excluded[0]["excluded_because"],
+                         f"scored by v3.0-shadow-composite, not {sc.V3_VERSION}")
+
+    def test_twelve_good_cohorts_keep_v3_and_the_challenger_does_not_replace_it(self):
+        cohorts = [
+            self._cohort(year, month, seed=month, spy=5.0 if month % 2 else -5.0)
+            for year, month in _months(12)
+        ]
+        screen = _judged(cohorts, "v3_screen")
+        self.assertEqual(screen["verdict"], "keep v3 as the screen")
+        self.assertEqual(_judged(cohorts, "v3_challenger")["verdict"], "v3.2 stays")
+        split = screen["horizons"]["6M"]["market_split"]
+        self.assertEqual(split["spy_rose"]["observations"], 6)
+        self.assertEqual(split["spy_fell"]["observations"], 6)
+        text = sc.render_markdown(sc.build_scorecard(cohorts, NOW))
+        self.assertIn("Reported only, mean v3 IC when SPY rose", text)
 
 
 class FileTests(unittest.TestCase):
