@@ -7,7 +7,6 @@
   <style>
     :root { color-scheme:dark; --ink:#edf7f2; --muted:#849b91; --paper:#050a0e; --card:#0b1419; --raised:#111e24; --surface:#0e1a20; --line:#20343d; --green:#38d996; --lime:#9be15d; --blue:#55a7ff; --cyan:#47d7e8; --rust:#ff6f61; --gold:#f4bd50; }
     * { box-sizing:border-box; }
-    html { scroll-behavior:smooth; }
     body { margin:0; color:var(--ink); background:radial-gradient(circle at 75% -10%,#123146 0,transparent 34rem),var(--paper); font:14px/1.5 Inter,Segoe UI,sans-serif; font-variant-numeric:tabular-nums; }
     .app-shell { min-height:100vh; display:grid; grid-template-columns:224px minmax(0,1fr); }
     .sidebar { position:sticky; top:0; height:100vh; padding:24px 16px; border-right:1px solid var(--line); background:#071015e8; backdrop-filter:blur(18px); z-index:4; }
@@ -15,19 +14,21 @@
     .brand-mark { display:grid; place-items:center; width:35px; height:35px; border-radius:10px; color:#02110b; background:linear-gradient(145deg,var(--green),var(--cyan)); font-weight:900; }
     .brand strong { display:block; letter-spacing:-.02em; } .brand span { color:var(--muted); font-size:10px; letter-spacing:.1em; text-transform:uppercase; }
     .nav-label { margin:12px 10px 7px; color:#587066; font-size:9px; font-weight:800; letter-spacing:.16em; text-transform:uppercase; }
-    .sidebar nav { display:grid; gap:5px; }
+    .sidebar nav { display:grid; gap:5px; } .sidebar nav .nav-label { margin:14px 10px 4px; } .sidebar nav .nav-label:first-child { margin-top:0; }
     .sidebar nav a { display:flex; align-items:center; gap:10px; padding:10px 12px; border:1px solid transparent; border-radius:9px; color:var(--muted); text-decoration:none; font-weight:700; }
     .sidebar nav a:hover { color:var(--ink); border-color:var(--line); background:var(--raised); }
-    .nav-icon { color:var(--green); width:18px; text-align:center; }
+    .nav-icon { color:var(--muted); width:18px; text-align:center; } .sidebar nav a.active .nav-icon { color:var(--ink); }
     .sidebar-foot { position:absolute; bottom:22px; left:24px; right:24px; color:var(--muted); font-size:10px; }
     .live-dot { display:inline-block; width:7px; height:7px; margin-right:6px; border-radius:50%; background:var(--green); box-shadow:0 0 12px var(--green); }
     .workspace { min-width:0; }
-    .topbar { position:sticky; top:0; z-index:3; display:flex; justify-content:space-between; align-items:center; gap:18px; min-height:84px; padding:17px clamp(20px,4vw,54px); border-bottom:1px solid var(--line); background:#071015dc; backdrop-filter:blur(18px); }
-    .eyebrow { color:var(--green); font-size:11px; font-weight:800; letter-spacing:.18em; text-transform:uppercase; }
-    h1 { margin:3px 0 0; font:700 clamp(22px,3vw,34px)/1.1 Inter,Segoe UI,sans-serif; letter-spacing:-.04em; }
+    .topbar { position:sticky; top:0; z-index:3; display:flex; justify-content:space-between; align-items:center; gap:18px; min-height:52px; padding:8px clamp(20px,4vw,54px); border-bottom:1px solid var(--line); background:#071015dc; backdrop-filter:blur(18px); }
+    .eyebrow { color:var(--muted); font-size:12px; max-width:110ch; }
+    .topbar>div:first-child { display:flex; flex-direction:row-reverse; justify-content:flex-end; align-items:baseline; flex-wrap:wrap; gap:2px 12px; }
+    .panel-head>div:first-child { display:flex; flex-direction:column; gap:2px; } .panel-head .eyebrow { order:3; }
+    h1 { margin:0; font:700 18px/1.2 Inter,Segoe UI,sans-serif; letter-spacing:-.02em; }
     .run-control { display:flex; align-items:center; gap:10px; } .run-control label { color:var(--muted); font-size:10px; font-weight:800; text-transform:uppercase; letter-spacing:.1em; }
     main { max-width:1540px; margin:auto; padding:28px clamp(20px,4vw,54px) 70px; }
-    .section-anchor { scroll-margin-top:105px; }
+    .section-anchor { scroll-margin-top:70px; }
     .section-kicker { margin-bottom:15px; } .section-kicker h2 { margin-bottom:3px; }
     .metrics { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:14px; margin-bottom:26px; }
     .metric,.panel { background:linear-gradient(145deg,#0e191f,#091216); border:1px solid var(--line); border-radius:13px; box-shadow:0 14px 38px #0006; }
@@ -42,8 +43,8 @@
     .filters { display:flex; flex-wrap:wrap; gap:8px; }
     input,select,button { height:38px; border:1px solid var(--line); border-radius:8px; padding:0 11px; background:var(--raised); color:var(--ink); font:inherit; }
     input { min-width:190px; }
-    button { cursor:pointer; background:#0e6e50; border-color:#168c67; color:#fff; font-weight:700; }
-    button:hover { background:#118260; }
+    button { cursor:pointer; background:#16303a; border-color:#2a4855; color:var(--ink); font-weight:700; }
+    button:hover { background:#1d3d49; }
     button:disabled { opacity:.45; cursor:not-allowed; }
     .table-wrap { overflow:auto; max-height:560px; }
     table { width:100%; border-collapse:collapse; white-space:nowrap; }
@@ -51,8 +52,8 @@
     th,td { padding:11px 10px; border-bottom:1px solid var(--line); }
     tbody tr { cursor:pointer; }
     tbody tr:hover { background:#11242a; }
-    .ticker { color:var(--green); font-weight:800; }
-    .badge { display:inline-block; padding:3px 8px; border:1px solid #245641; border-radius:20px; background:#112b21; color:var(--green); font-size:10px; font-weight:800; letter-spacing:.03em; }
+    .ticker { color:var(--ink); font-weight:800; }
+    .badge { display:inline-block; padding:3px 8px; border:1px solid var(--line); border-radius:20px; background:var(--raised); color:#c6d8d0; font-size:10px; font-weight:800; letter-spacing:.03em; }
     .weekly-grid { display:grid; grid-template-columns:1.1fr 1fr 1fr; gap:14px; }
     .weekly-card { padding:15px; border:1px solid var(--line); border-radius:10px; background:var(--raised); }
     .warning { color:#ffc1ac; background:#3c2119; border-left:3px solid var(--rust); padding:9px 11px; margin-top:10px; }
@@ -68,15 +69,15 @@
     .terminal-tabs button.active { color:var(--ink); border-color:var(--line); background:var(--raised); }
     .terminal-panel { padding-top:20px; }
     .timeline { display:grid; grid-template-columns:150px 1fr; gap:12px 20px; margin-top:18px; }
-    .timeline-point { border-left:3px solid var(--lime); padding-left:13px; }
+    .timeline-point { border-left:3px solid #3d5661; padding-left:13px; }
     .score-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin:18px 0; }
     .score-card { padding:14px; border:1px solid var(--line); border-radius:10px; background:var(--raised); }
     .score-card strong { display:block; margin:3px 0; font:700 25px Inter,Segoe UI,sans-serif; letter-spacing:-.04em; }
     .story-grid { display:grid; grid-template-columns:1.25fr 1fr 1fr; gap:12px; margin:15px 0; }
     .story-card { min-height:142px; padding:16px; border:1px solid var(--line); border-radius:11px; background:linear-gradient(145deg,#102027,#0b171c); }
-    .story-card.primary { border-color:#1d6d50; background:linear-gradient(145deg,#102a22,#0b1818); }
+    .story-card.primary { border-color:#3d5661; }
     .story-card p { margin:6px 0 0; color:#c6d8d0; }
-    .story-label { color:var(--green); font-size:10px; font-weight:900; letter-spacing:.12em; text-transform:uppercase; }
+    .story-label { color:var(--muted); font-size:10px; font-weight:900; letter-spacing:.12em; text-transform:uppercase; }
     .driver-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:14px; }
     .driver-list { padding:15px; border:1px solid var(--line); border-radius:10px; background:var(--surface); }
     .driver-item { display:grid; grid-template-columns:1fr auto; gap:8px; padding:9px 0; border-bottom:1px solid var(--line); }
@@ -85,7 +86,7 @@
     .factor { padding:10px 0; border-bottom:1px solid var(--line); }
     .factor-head { display:flex; justify-content:space-between; gap:10px; font-weight:700; }
     .factor-track { height:6px; margin:7px 0; overflow:hidden; border-radius:8px; background:#293b34; }
-    .factor-fill { height:100%; background:linear-gradient(90deg,var(--green),var(--lime)); }
+    .factor-fill { height:100%; background:var(--blue); }
     .interpretation { margin:14px 0; padding:11px 13px; border-left:3px solid var(--gold); background:#362f1b; color:#f2d991; }
     .return-grid { display:grid; grid-template-columns:repeat(6,1fr); gap:8px; margin:12px 0; }
     .return-card { padding:10px; border:1px solid var(--line); border-radius:8px; background:var(--raised); }
@@ -97,13 +98,13 @@
     .chart-shell { margin:14px 0 22px; padding:14px; border:1px solid var(--line); border-radius:10px; background:#060e12; }
     .chart-controls { display:flex; align-items:flex-start; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-bottom:8px; }
     .range-buttons { display:flex; gap:5px; } .range-buttons button { height:28px; padding:0 8px; font-size:11px; }
-    .chart-actions { display:flex; flex-wrap:wrap; gap:10px; align-items:center; } .mode-buttons,.chart-type-buttons,.scale-buttons,.indicator-buttons { display:flex; gap:5px; } .mode-buttons button,.chart-type-buttons button,.scale-buttons button,.indicator-buttons button { height:28px; padding:0 9px; font-size:11px; background:#12272c; border-color:var(--line); } .mode-buttons button.active,.chart-type-buttons button.active,.scale-buttons button.active,.range-buttons button.active,.indicator-buttons button.active { color:#04100b; background:var(--green); outline:none; }
+    .chart-actions { display:flex; flex-wrap:wrap; gap:10px; align-items:center; } .mode-buttons,.chart-type-buttons,.scale-buttons,.indicator-buttons { display:flex; gap:5px; } .mode-buttons button,.chart-type-buttons button,.scale-buttons button,.indicator-buttons button { height:28px; padding:0 9px; font-size:11px; background:#12272c; border-color:var(--line); } .mode-buttons button.active,.chart-type-buttons button.active,.scale-buttons button.active,.range-buttons button.active,.indicator-buttons button.active { color:#04100b; background:var(--ink); outline:none; }
     .legend { display:flex; flex-wrap:wrap; gap:13px; color:var(--muted); font-size:11px; } .legend i { display:inline-block; width:16px; height:2px; margin:0 5px 3px 0; background:var(--lime); } .legend i.benchmark { background:var(--gold); } .legend i.ma20 { background:var(--cyan); } .legend i.ma50 { background:var(--blue); } .legend i.ma200 { background:#c58cff; } .legend i.ema20 { background:#ff9f68; } .legend i.bb20 { height:6px; background:#47d7e844; border-top:1px solid var(--cyan); border-bottom:1px solid var(--cyan); } .legend i.candles { height:8px; background:linear-gradient(90deg,var(--green) 0 46%,transparent 46% 54%,var(--rust) 54%); }
     .price-chart { width:100%; height:360px; display:block; }
-    .zoom-control { display:flex; align-items:center; gap:8px; color:var(--muted); font-size:10px; } .zoom-control input { min-width:110px; height:28px; padding:0; accent-color:var(--green); }
+    .zoom-control { display:flex; align-items:center; gap:8px; color:var(--muted); font-size:10px; } .zoom-control input { min-width:110px; height:28px; padding:0; accent-color:var(--blue); }
     .compare-cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:10px; margin:14px 0; }
     .compare-card { padding:14px; border:1px solid var(--line); border-radius:10px; background:var(--raised); }
-    .compare-card h3 { color:var(--green); }
+    .compare-card h3 { color:var(--ink); }
     .heatmap { display:grid; gap:4px; overflow:auto; margin-top:10px; }
     .heat-cell { min-width:105px; min-height:34px; padding:7px; border:1px solid var(--line); border-radius:5px; font-size:11px; }
     .small-button { height:28px; padding:0 9px; font-size:11px; }
@@ -136,41 +137,73 @@
     .forward-details h4 { margin:14px 0 6px; font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; }
     .forward-details ul { margin:6px 0; padding-left:18px; color:var(--muted); font-size:12px; }
     @media(max-width:1050px) { .app-shell{grid-template-columns:76px minmax(0,1fr)} .brand>div:last-child,.sidebar nav a span:last-child,.nav-label,.sidebar-foot{display:none}.brand{padding-left:4px}.sidebar nav a{justify-content:center}.story-grid,.moonshot-grid{grid-template-columns:1fr}.market-summary,.moonshot-metrics{grid-template-columns:repeat(3,1fr)} }
-    @media(max-width:760px) { .app-shell{display:block}.sidebar{position:sticky;height:auto;padding:8px 12px;border-right:0;border-bottom:1px solid var(--line)}.brand{display:none}.sidebar nav{display:flex;overflow:auto}.sidebar nav a{min-width:max-content}.sidebar nav a span:last-child{display:inline}.topbar{position:relative}.metrics{grid-template-columns:repeat(2,1fr)}.weekly-grid,.factor-columns,.driver-grid{grid-template-columns:1fr}.score-grid,.moonshot-score-grid{grid-template-columns:1fr 1fr}.return-grid{grid-template-columns:repeat(3,1fr)}.panel-head{align-items:flex-start;flex-direction:column}.run-control label{display:none} }
+    @media(max-width:760px) { .app-shell{display:block}.sidebar{position:sticky;height:auto;padding:8px 12px;border-right:0;border-bottom:1px solid var(--line)}.brand{display:none}.sidebar nav{display:flex;overflow:auto}.sidebar nav .nav-label{display:none}.sidebar nav a{min-width:max-content}.sidebar nav a span:last-child{display:inline}.topbar{position:relative}.metrics{grid-template-columns:repeat(2,1fr)}.weekly-grid,.factor-columns,.driver-grid{grid-template-columns:1fr}.score-grid,.moonshot-score-grid{grid-template-columns:1fr 1fr}.return-grid{grid-template-columns:repeat(3,1fr)}.panel-head{align-items:flex-start;flex-direction:column}.run-control label{display:none} }
     @media(max-width:520px) { .topbar{align-items:flex-start;flex-direction:column}.metrics{grid-template-columns:1fr 1fr}.metric strong{font-size:22px}input,select{width:100%}.timeline{grid-template-columns:1fr}.market-summary{grid-template-columns:1fr 1fr}.terminal-tabs{overflow:auto}.story-card{min-height:auto} }
-    .filters input[type=checkbox] { width:auto; height:auto; margin:0; accent-color:var(--green); }
+    .filters input[type=checkbox] { width:auto; height:auto; margin:0; accent-color:var(--blue); }
     .chip { display:inline-block; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:800; letter-spacing:.04em; border:1px solid var(--line); background:var(--raised); color:var(--muted); white-space:nowrap; }
-    .chip.v3 { color:#02110b; background:var(--green); border-color:var(--green); } .chip.v2 { color:#06131a; background:var(--cyan); border-color:var(--cyan); } .chip.official { color:var(--ink); }
+    .chip.v3,.chip.v2 { color:var(--ink); } .chip.official { color:var(--ink); }
     .chip.excluded { color:var(--rust); border-color:var(--rust); background:transparent; } .chip.gate { color:var(--gold); border-color:var(--gold); background:transparent; }
     .signal { padding:10px 0; border-bottom:1px solid var(--line); } .signal-head { display:flex; justify-content:space-between; gap:12px; align-items:baseline; } .signal-head strong { font-size:13px; }
-    .pct-track { height:7px; margin:6px 0 4px; border-radius:99px; background:var(--raised); overflow:hidden; } .pct-fill { height:100%; border-radius:99px; background:linear-gradient(90deg,var(--cyan),var(--green)); } .pct-fill.muted { background:var(--line); }
+    .pct-track { height:7px; margin:6px 0 4px; border-radius:99px; background:var(--raised); overflow:hidden; } .pct-fill { height:100%; border-radius:99px; background:var(--blue); } .pct-fill.muted { background:var(--line); }
     .kv-table { width:100%; border-collapse:collapse; font-size:13px; } .kv-table td { padding:6px 8px; border-bottom:1px solid var(--line); } .kv-table td:last-child { text-align:right; font-weight:700; }
     .rank-strip { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin:0 0 14px; } .rank-card { padding:10px 12px; border:1px solid var(--line); border-radius:10px; background:var(--raised); } .rank-card span { display:block; color:var(--muted); font-size:10px; font-weight:800; letter-spacing:.1em; text-transform:uppercase; } .rank-card strong { font-size:20px; }
     .evidence-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(340px,1fr)); gap:16px; } .evidence-card { padding:14px 16px; border:1px solid var(--line); border-radius:12px; background:var(--card); } .evidence-card h3 { margin:0 0 8px; font-size:14px; }
     .chip.review-clear { color:#02110b; background:var(--green); border-color:var(--green); } .chip.review-caution { color:var(--gold); border-color:var(--gold); background:transparent; } .chip.review-avoid { color:var(--rust); border-color:var(--rust); background:transparent; } a.chip { text-decoration:none; }
     .chip.passes { color:#02110b; background:var(--green); border-color:var(--green); } .chip.low { color:var(--gold); border-color:var(--gold); background:transparent; } .chip.rejected { color:var(--rust); border-color:var(--rust); background:transparent; }
-    .screen-evidence { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px; margin:12px 0; } .screen-evidence .return-card.pass { border-color:var(--green); } .screen-evidence span { display:block; color:var(--muted); font-size:10px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; }
-    .queue-metrics .metric[data-screen] { cursor:pointer; } .queue-metrics .metric.active { border-color:var(--green); }
+    .screen-evidence { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px; margin:12px 0; } .screen-evidence .return-card.pass { border-color:#3d5661; } .screen-evidence span { display:block; color:var(--muted); font-size:10px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; }
     @media(max-width:520px) { .screen-evidence { grid-template-columns:repeat(2,minmax(0,1fr)); } }
     .ic-pos { color:var(--green); font-weight:700; } .ic-neg { color:var(--rust); font-weight:700; } .ic-flat { color:var(--muted); }
-    .queue-metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:10px; margin:0 0 16px; }
+    .queue-metrics { margin:0 0 16px; }
     .note { padding:10px 12px; border-left:3px solid var(--gold); background:var(--raised); border-radius:0 8px 8px 0; color:var(--muted); font-size:12px; margin:10px 0; }
+    main > section { display:none; } main > section.active { display:block; }
+    .sidebar nav a.active { color:var(--ink); border-color:var(--line); background:var(--raised); }
+    .table-wrap.tall { max-height:max(420px,calc(100vh - 78px)); }
+    th.num,td.num { text-align:right; }
+    table.sortable th { cursor:pointer; user-select:none; } table.sortable th:hover { color:var(--ink); } table.sortable th.nosort { cursor:default; }
+    table.sortable th[aria-sort] { color:var(--ink); } th[aria-sort=ascending]::after { content:' ▲'; } th[aria-sort=descending]::after { content:' ▼'; }
+    table[data-pin="2"] :is(th,td):nth-child(-n+2),table[data-pin="3"] :is(th,td):nth-child(-n+3) { position:sticky; left:0; }
+    table[data-pin] :is(th,td):nth-child(2) { left:var(--pin1,0px); } table[data-pin="3"] :is(th,td):nth-child(3) { left:var(--pin2,0px); }
+    table[data-pin="2"] td:nth-child(-n+2),table[data-pin="3"] td:nth-child(-n+3) { z-index:1; background:#0c171c; box-shadow:inset 0 -1px 0 var(--line); }
+    table[data-pin="2"] th:nth-child(-n+2),table[data-pin="3"] th:nth-child(-n+3) { z-index:3; }
+    table[data-pin="2"] tbody tr:hover td:nth-child(-n+2),table[data-pin="3"] tbody tr:hover td:nth-child(-n+3) { background:#11242a; }
+    table[data-pin="2"] td:nth-child(2),table[data-pin="3"] td:nth-child(3) { max-width:250px; overflow:hidden; text-overflow:ellipsis; box-shadow:inset 0 -1px 0 var(--line),inset -1px 0 0 var(--line); }
+    @media(max-width:760px) { table[data-pin] td:nth-child(n) { position:static; } table[data-pin] th:nth-child(n) { left:auto; } }
+    .emph { font-weight:800; }
+    #tip { position:fixed; z-index:20; pointer-events:none; max-width:280px; padding:6px 9px; border:1px solid #2a4855; border-radius:7px; background:#16262d; color:var(--ink); font-size:12px; white-space:pre-line; box-shadow:0 8px 24px #0008; }
+    .funnel-bar { display:flex; gap:2px; height:28px; margin:8px 0; }
+    .funnel-seg { height:100%; min-width:5px; padding:0; border:0; border-radius:3px; overflow:hidden; font-size:11px; font-weight:800; color:var(--ink); background:#34474f; }
+    .funnel-seg.alt { background:#27383f; } .funnel-seg.pass { background:var(--green); color:#02110b; }
+    .funnel-seg:hover,.funnel-seg.pass:hover { filter:brightness(1.15); } .funnel-seg.active { outline:2px solid var(--ink); outline-offset:1px; }
+    .funnel-chips { display:flex; flex-wrap:wrap; gap:6px; }
+    .funnel-chip { display:inline-flex; align-items:center; gap:7px; height:28px; padding:0 10px; border:1px solid var(--line); border-radius:999px; background:transparent; color:var(--muted); font-size:12px; font-weight:600; }
+    .funnel-chip:hover { background:var(--raised); color:var(--ink); } .funnel-chip.active { border-color:var(--ink); color:var(--ink); background:var(--raised); } .funnel-chip strong { color:var(--ink); }
+    .funnel-chip i { width:9px; height:9px; border-radius:2px; background:#34474f; } .funnel-chip i.alt { background:#27383f; border:1px solid #34474f; } .funnel-chip i.pass { background:var(--green); }
+    .qgrid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px 18px; margin:12px 0 8px; }
+    .qpanel-title { color:var(--muted); font-size:11px; font-weight:800; letter-spacing:.06em; }
+    .qplot { position:relative; height:122px; } .qzero { position:absolute; left:0; right:0; height:1px; background:#3d5661; }
+    .qcol { position:absolute; top:0; bottom:0; width:20%; } .qcol:hover { background:#ffffff0a; }
+    .qbar { position:absolute; left:50%; width:min(26px,60%); transform:translateX(-50%); background:var(--blue); } .qbar.down { border-radius:0 0 4px 4px; } .qbar.up { border-radius:4px 4px 0 0; }
+    .qvalue { position:absolute; left:0; right:0; text-align:center; font-size:10px; line-height:12px; color:var(--ink); }
+    .qname { position:absolute; left:0; right:0; bottom:0; text-align:center; font-size:10px; color:var(--muted); }
+    details.numbers { margin-top:10px; } details.numbers summary { cursor:pointer; color:var(--muted); font-size:12px; font-weight:700; } details.numbers[open] summary { margin-bottom:8px; }
   </style>
 </head>
 <body>
   <div class="app-shell">
-  <aside class="sidebar"><div class="brand"><div class="brand-mark">D</div><div><strong>Discovery</strong><span>Research terminal</span></div></div><div class="nav-label">Workspace</div><nav>
-    <a href="#overview"><span class="nav-icon">◆</span><span>Overview</span></a>
-    <a href="#market"><span class="nav-icon">◐</span><span>Market</span></a>
+  <aside class="sidebar"><div class="brand"><div class="brand-mark">D</div><div><strong>Discovery</strong><span>Research terminal</span></div></div><nav>
+    <div class="nav-label">Research</div>
     <a href="#queue"><span class="nav-icon">★</span><span>Research screen</span></a>
     <a href="#large-caps"><span class="nav-icon">▲</span><span>Large caps</span></a>
-    <a href="#candidates"><span class="nav-icon">◎</span><span>Candidates</span></a>
     <a href="#moonshots"><span class="nav-icon">☄</span><span>Moonshots</span></a>
+    <a href="#candidates"><span class="nav-icon">◎</span><span>Candidates</span></a>
     <a href="#watchlists"><span class="nav-icon">☆</span><span>Watchlists</span></a>
     <a href="#compare"><span class="nav-icon">⇄</span><span>Compare</span></a>
+    <div class="nav-label">Context and evidence</div>
+    <a href="#market"><span class="nav-icon">◐</span><span>Market</span></a>
     <a href="#changes"><span class="nav-icon">↗</span><span>Changes</span></a>
     <a href="#forward"><span class="nav-icon">◷</span><span>Forward tests</span></a>
     <a href="#evidence"><span class="nav-icon">⚖</span><span>Evidence</span></a>
+    <a href="#overview"><span class="nav-icon">◆</span><span>Run index</span></a>
   </nav><div class="sidebar-foot"><span class="live-dot"></span>Local snapshot mode<br>History stays read-only</div></aside>
   <div class="workspace"><header class="topbar"><div><div class="eyebrow">V0.4 · Historical intelligence</div><h1>Research Terminal</h1></div><div class="run-control"><label for="runSelect">Analysis snapshot</label><select id="runSelect" aria-label="Run"></select></div></header>
   <main>
@@ -190,11 +223,9 @@
       <div class="panel-head"><div><div class="eyebrow">Score v3 as a screen · passes = v3 quintile 3–5, or a bank in the cheaper half by earnings yield · tradeable, one listing per company, no funds</div><h2>Research screen</h2><div class="subtle" id="queueSummary">Loading research screen…</div></div>
         <div class="filters">
           <select id="queueScreen" aria-label="Screen status"><option value="passing">Passes (both lanes)</option><option value="passes">Passes · v3 lane</option><option value="passes_bank_lane">Passes · bank lane</option><option value="low_v3_quintile">Low v3 quintile (Q1–Q2)</option><option value="bank_dearer_half">Bank, dearer half</option><option value="rejected_by_filters">Rejected by v3 filters</option><option value="not_scored_by_v3">Not scored by v3</option><option value="investment_fund">Investment fund</option><option value="below_liquidity_floor">Below liquidity floor</option><option value="duplicate_listing">Duplicate listing</option><option value="">All names</option></select>
-          <select id="queueSort" aria-label="Sort"><option value="queue">Sort: v3 order</option><option value="insider">Sort: insider purchases</option><option value="liquidity">Sort: dollar volume</option><option value="name">Sort: name</option></select>
           <select id="queueCountry" aria-label="Queue country"><option value="">All countries</option><option>US</option><option>CA</option></select>
           <select id="queueSector" aria-label="Queue sector"><option value="">All sectors</option></select>
           <input id="queueSearch" placeholder="Ticker or company…" aria-label="Search screen">
-          <button id="queueApply">Apply</button>
         </div>
       </div>
       <div id="queueUnavailable" class="empty" hidden></div>
@@ -202,8 +233,8 @@
         <div id="queueMetrics" class="queue-metrics"></div>
         <div id="screenNotice" class="interpretation" hidden></div>
         <div class="subtle" id="screenEvidenceCaption"></div><div id="screenEvidence" class="screen-evidence"></div>
-        <div class="table-wrap"><table><thead><tr><th>Ticker</th><th>Company</th><th>Screen</th><th>v3 quintile</th><th>v3 score</th><th>30-day $ volume</th><th>Insider buys 12m</th><th>Sales yield</th><th>Op. margin</th><th>FCF margin</th><th>Dilution 1Y</th><th>Country</th><th>Sector</th><th>AI review</th><th>Track</th></tr></thead><tbody id="queueRows"></tbody></table></div>
-        <div class="interpretation">Passing the screen means v3 does not put a name in its worst two fifths, its filters did not reject it, and it trades enough to research. Banks, which v3 cannot score, pass in their own lane when they are in the cheaper half by earnings yield; they move as a group, so treat them as one sector call. In the backtest v3's top three fifths performed alike, so nothing here says which passing name is best — sort however suits your research. Not a return forecast or an investment recommendation.</div>
+        <div class="table-wrap tall"><table class="sortable" data-pin="2"><thead><tr><th>Ticker</th><th>Company</th><th>Screen</th><th>v3 quintile</th><th class="num">v3 score</th><th class="num">30-day $ volume</th><th class="num">Insider buys 12m</th><th class="num">Sales yield</th><th class="num">Op. margin</th><th class="num">FCF margin</th><th class="num">Dilution 1Y</th><th>Country</th><th>Sector</th><th>AI review</th><th class="nosort">Track</th></tr></thead><tbody id="queueRows"></tbody></table></div>
+        <div class="interpretation">Passing the screen means v3 does not put a name in its worst two fifths, its filters did not reject it, and it trades enough to research. Banks, which v3 cannot score, pass in their own lane when they are in the cheaper half by earnings yield; they move as a group, so treat them as one sector call. In the backtest v3's top three fifths performed alike, so nothing here says which passing name is best — click any column heading to sort however suits your research. Not a return forecast or an investment recommendation.</div>
       </div>
     </section>
     <section id="candidates" class="panel section-anchor">
@@ -212,10 +243,9 @@
           <select id="statusFilter" aria-label="Status"><option>OK</option><option>FILTERED</option><option>FAILED</option><option value="">All statuses</option></select>
           <select id="countryFilter" aria-label="Country"><option value="">All countries</option><option>US</option><option>CA</option></select>
           <input id="searchFilter" placeholder="Ticker or company…" aria-label="Search">
-          <button id="refreshButton">Apply</button>
         </div>
       </div>
-      <div class="table-wrap"><table><thead><tr><th>Rank</th><th>Ticker</th><th>Company</th><th>Status</th><th>Score</th><th>Standing</th><th>Score conf.</th><th>Fund. conf.</th><th>Quality</th><th>Country</th><th>Sector</th><th>Track</th></tr></thead><tbody id="candidateRows"></tbody></table></div>
+      <div class="table-wrap tall"><table class="sortable" data-pin="3"><thead><tr><th class="num" data-first="ascending">Rank</th><th>Ticker</th><th>Company</th><th>Status</th><th class="num">Score</th><th>Standing</th><th class="num">Score conf.</th><th class="num">Fund. conf.</th><th>Quality</th><th>Country</th><th>Sector</th><th class="nosort">Track</th></tr></thead><tbody id="candidateRows"></tbody></table></div>
     </section>
     <section id="moonshots" class="panel section-anchor">
       <div class="panel-head"><div><div class="eyebrow">High risk · asymmetric research</div><h2>Moonshot Discovery</h2><div class="subtle" id="moonshotSummary">Loading saved Moonshot analysis…</div></div>
@@ -224,14 +254,13 @@
           <select id="moonshotCountry" aria-label="Moonshot country"><option value="">All countries</option><option>US</option><option>CA</option></select>
           <select id="moonshotSize" aria-label="Moonshot size tier"><option value="">All sizes</option><option value="nano_cap">Nano cap</option><option value="micro_cap">Micro cap</option></select>
           <input id="moonshotSearch" placeholder="Ticker or company…" aria-label="Search Moonshots">
-          <button id="moonshotApply">Apply</button>
         </div>
       </div>
       <div id="moonshotUnavailable" class="empty" hidden></div>
       <div id="moonshotContent">
         <div id="moonshotMetrics" class="moonshot-metrics"></div>
         <div class="moonshot-grid"><div class="moonshot-panel"><h3>Validation gates</h3><div id="moonshotGates"></div></div><div class="moonshot-panel"><h3>Scenario stability</h3><div id="moonshotScenarios"></div></div><div class="moonshot-panel"><h3>Forward baseline</h3><div id="moonshotBaseline"></div></div></div>
-        <div class="table-wrap"><table><thead><tr><th>Rank</th><th>Ticker</th><th>Company</th><th>Classification</th><th>Upside</th><th>Risk of ruin</th><th>Confidence</th><th>Market risk conf.</th><th>30D $ volume</th><th>Volatility</th><th>Drawdown</th><th>Scenario range</th><th>Country</th><th>Size</th></tr></thead><tbody id="moonshotRows"></tbody></table></div>
+        <div class="table-wrap tall"><table class="sortable" data-pin="3"><thead><tr><th class="num" data-first="ascending">Rank</th><th>Ticker</th><th>Company</th><th>Classification</th><th class="num">Upside</th><th class="num">Risk of ruin</th><th class="num">Confidence</th><th class="num">Market risk conf.</th><th class="num">30D $ volume</th><th class="num">Volatility</th><th class="num">Drawdown</th><th>Scenario range</th><th>Country</th><th>Size</th></tr></thead><tbody id="moonshotRows"></tbody></table></div>
         <div class="interpretation">Moonshot scores organize speculative research. They are not return forecasts, price targets, or investment recommendations.</div>
       </div>
     </section>
@@ -243,14 +272,14 @@
       </div>
       <div id="watchlistWarnings"></div>
       <div id="watchlistEmpty" class="empty">Create a watchlist or track a candidate from the explorer.</div>
-      <div id="watchlistTable" class="table-wrap" hidden><table><thead><tr><th>Ticker</th><th>Company</th><th>Current</th><th>Rank</th><th>Rank Δ</th><th>Score</th><th>Score Δ</th><th>Prior status</th><th>Country</th><th>Added</th><th></th></tr></thead><tbody id="watchlistRows"></tbody></table></div>
+      <div id="watchlistTable" class="table-wrap tall" hidden><table class="sortable" data-pin="2"><thead><tr><th>Ticker</th><th>Company</th><th>Current</th><th class="num" data-first="ascending">Rank</th><th class="num">Rank Δ</th><th class="num">Score</th><th class="num">Score Δ</th><th>Prior status</th><th>Country</th><th data-type="date">Added</th><th class="nosort"></th></tr></thead><tbody id="watchlistRows"></tbody></table></div>
     </section>
     <section id="large-caps" class="panel section-anchor">
       <div class="panel-head"><div><div class="eyebrow">Forward test large-cap-v1 · companies above $10B ranked by improvement-v1 · a list to research, not a recommendation · SPY is the bar</div><h2>Large-cap top 25</h2><div class="subtle" id="largeCapSummary">Loading large-cap cohort…</div></div></div>
       <div id="largeCapUnavailable" class="empty" hidden></div>
       <div id="largeCapContent">
         <div id="largeCapStats" class="market-summary"></div>
-        <div class="table-wrap"><table><thead><tr><th>#</th><th>Ticker</th><th>Company</th><th>Sector</th><th>Market cap</th><th>Score</th><th>Rev growth</th><th>Rev accel</th><th>GM change</th><th>12M momentum</th><th>Inputs</th><th>v3</th><th>1M vs SPY</th><th>3M</th><th>6M</th><th>1Y</th></tr></thead><tbody id="largeCapRows"></tbody></table></div>
+        <div class="table-wrap tall"><table class="sortable" data-pin="3"><thead><tr><th class="num" data-first="ascending">#</th><th>Ticker</th><th>Company</th><th>Sector</th><th class="num">Market cap</th><th class="num">Score</th><th class="num">Rev growth</th><th class="num">Rev accel</th><th class="num">GM change</th><th class="num">12M momentum</th><th>Inputs</th><th class="num">v3</th><th class="num">1M vs SPY</th><th class="num">3M</th><th class="num">6M</th><th class="num">1Y</th></tr></thead><tbody id="largeCapRows"></tbody></table></div>
         <div class="interpretation" id="largeCapNote"></div>
       </div>
     </section>
@@ -289,6 +318,38 @@
     async function api(path,options={}){ const response=await fetch(path,{...options,headers:options.body?{'Content-Type':'application/json',...(options.headers||{})}:options.headers}); const payload=await response.json(); if(!response.ok) throw new Error(payload.error||'Request failed'); return payload; }
     function notify(message){ $('status').textContent=message; $('status').classList.add('show'); setTimeout(()=>$('status').classList.remove('show'),2600); }
 
+    const HORIZON_DAYS={D:1,W:7,M:30,Y:365};
+    const horizonDays=label=>{const match=/^(\d+)([DWMY])$/.exec(label);return match?Number(match[1])*HORIZON_DAYS[match[2]]:Infinity;};
+    const byHorizon=labels=>[...labels].sort((a,b)=>horizonDays(a)-horizonDays(b));
+    const NUMERIC=/^[+\-−]?\$?[\d,]*\.?\d+\s?(%|×|pts|[KMB])?( \(t -?[\d.]+\))?$/;
+    function numericValue(value){const match=/^([+\-−]?)\$?([\d,]*\.?\d+)\s?([KMB])?/.exec(value);if(!match)return null;const size=Number(match[2].replace(/,/g,''))*({K:1e3,M:1e6,B:1e9}[match[3]]||1);return match[1]&&match[1]!=='+'?-size:size;}
+    function cellKey(cell,type){const raw=cell?cell.textContent.trim():'';if(!raw||raw==='—')return null;if(type==='num')return numericValue(raw);if(type==='date'){const time=Date.parse(raw);return Number.isNaN(time)?null:time;}return raw.toLowerCase();}
+    function pinOffsets(table){const pin=Number(table.dataset.pin||0),heads=table.tHead.rows[0].cells;let left=0;for(let column=0;column<pin-1;column++){left+=heads[column].getBoundingClientRect().width;table.style.setProperty(`--pin${column+1}`,`${left}px`);}}
+    // Called after every render of a main table: right-aligns numbers, re-applies the chosen sort, and sets the pinned-column offsets.
+    function refreshTable(tbodyId){const body=$(tbodyId),table=body.closest('table'),heads=[...table.tHead.rows[0].cells],rows=[...body.rows].filter(row=>row.cells.length>1),pin=Number(table.dataset.pin||0);
+      rows.forEach((row,index)=>{if(row._order==null)row._order=index;heads.forEach((head,column)=>{if(head.classList.contains('num'))row.cells[column]?.classList.add('num');});if(pin&&row.cells[pin-1])row.cells[pin-1].title=row.cells[pin-1].textContent;});
+      const column=table.dataset.sortCol==null?-1:Number(table.dataset.sortCol),direction=table.dataset.sortDir;
+      heads.forEach((head,index)=>{if(index===column&&direction)head.setAttribute('aria-sort',direction);else head.removeAttribute('aria-sort');});
+      if(column>=0&&direction){const type=heads[column].classList.contains('num')?'num':heads[column].dataset.type||'text',sign=direction==='ascending'?1:-1;
+        const keyed=rows.map(row=>[cellKey(row.cells[column],type),row]);
+        keyed.sort((a,b)=>a[0]==null?(b[0]==null?a[1]._order-b[1]._order:1):b[0]==null?-1:a[0]<b[0]?-sign:a[0]>b[0]?sign:a[1]._order-b[1]._order);
+        body.append(...keyed.map(item=>item[1]));
+      }else body.append(...rows.sort((a,b)=>a._order-b._order));
+      pinOffsets(table);}
+    document.addEventListener('click',event=>{const head=event.target.closest('table.sortable thead th');if(!head||head.classList.contains('nosort'))return;const table=head.closest('table'),numeric=head.classList.contains('num'),first=head.dataset.first||(numeric?'descending':'ascending'),second=first==='ascending'?'descending':'ascending';
+      const current=table.dataset.sortCol===String(head.cellIndex)?table.dataset.sortDir:'';
+      if(!current){table.dataset.sortCol=head.cellIndex;table.dataset.sortDir=first;}else if(current===first)table.dataset.sortDir=second;else{delete table.dataset.sortCol;delete table.dataset.sortDir;}
+      refreshTable(table.tBodies[0].id);});
+    const VIEWS=[...document.querySelectorAll('main > section')].map(section=>section.id);
+    function showView(){const wanted=location.hash.slice(1),id=VIEWS.includes(wanted)?wanted:'queue';
+      for(const section of document.querySelectorAll('main > section'))section.classList.toggle('active',section.id===id);
+      for(const link of document.querySelectorAll('.sidebar nav a')){const on=link.getAttribute('href')===`#${id}`;link.classList.toggle('active',on);if(on){link.setAttribute('aria-current','page');link.scrollIntoView({block:'nearest',inline:'nearest'});}else link.removeAttribute('aria-current');}
+      scrollTo(0,0);for(const table of $(id).querySelectorAll('table[data-pin]'))pinOffsets(table);}
+    addEventListener('hashchange',showView);addEventListener('resize',()=>{for(const table of document.querySelectorAll('main > section.active table[data-pin]'))pinOffsets(table);});showView();
+    const latest=()=>{let current=0;return{start:()=>++current,stale:ticket=>ticket!==current};};
+    const candidateLoads=latest(),moonshotLoads=latest(),queueLoads=latest();
+    function liveSearch(inputId,reload){let timer;$(inputId).addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(reload,250);});$(inputId).addEventListener('keydown',event=>{if(event.key==='Enter'){clearTimeout(timer);reload();}});}
+
     async function loadOverview(){
       const data=await api('/api/overview'); $('runCount').textContent=number(data.run_count); $('resultCount').textContent=number(data.result_count);
       const latest=data.runs[0]; $('universeCount').textContent=number(latest?.universe_size); $('latestDate').textContent=date(latest?.completed_at); $('priceCoverage').textContent=`${number(data.latest_price_coverage_percent)}%`;
@@ -296,13 +357,14 @@
     }
     async function loadCandidates(){
       const params=new URLSearchParams({run_id:$('runSelect').value,status:$('statusFilter').value,country:$('countryFilter').value,search:$('searchFilter').value,limit:'100'});
-      const data=await api('/api/candidates?'+params); $('tableSummary').textContent=`Showing ${data.rows.length} of ${number(data.total)} matches · click a company for its timeline`;
+      const ticket=candidateLoads.start(),data=await api('/api/candidates?'+params); if(candidateLoads.stale(ticket))return; $('tableSummary').textContent=`Showing ${data.rows.length} of ${number(data.total)} matches · click a company for its timeline`;
       const body=$('candidateRows'); body.replaceChildren();
       for(const row of data.rows){ const tr=document.createElement('tr'); tr.dataset.ticker=row.ticker;
         [row.rank,row.ticker,row.company_name,row.status,number(row.discovery_score),row.discovery_descriptor,number(row.score_confidence),number(row.fundamental_confidence),row.fundamental_data_quality,row.country,row.sector].forEach((value,index)=>tr.append(text('td',value,index===1?'ticker':'')));const action=document.createElement('td'),track=text('button','Track','small-button');track.dataset.watch=row.ticker;action.append(track);tr.append(action);
         body.append(tr);
       }
       if(!data.rows.length){ const tr=document.createElement('tr'); const td=text('td','No candidates match these filters.','empty'); td.colSpan=12; tr.append(td); body.append(tr); }
+      refreshTable('candidateRows');
     }
     const labelize=value=>String(value??'unavailable').replaceAll('_',' ').replace(/\b\w/g,letter=>letter.toUpperCase());
     const percent=value=>value==null?'—':`${number(value)}%`;
@@ -312,12 +374,12 @@
       const calibration=data.calibration??{available:false},summary=data.summary??{},classes=summary.classifications??{},metrics=$('moonshotMetrics');metrics.replaceChildren(moonshotMetric('Eligible cohort',number(summary.candidate_count)),moonshotMetric('Priority research',number(classes.priority_research)),moonshotMetric('Asymmetric watch',number(classes.asymmetric_watch)),moonshotMetric('Speculative watch',number(classes.speculative_watch)),moonshotMetric('Evidence coverage',percent(data.market_evidence_summary?.coverage_percent)));
       const gates=$('moonshotGates');gates.replaceChildren();if(!calibration.available){gates.append(text('div','Calibration has not been run for this snapshot.','warning'));}else{gates.append(text('div',`${labelize(calibration.automated_status)} · ${calibration.gates_passed}/${calibration.gates_total} gates passed`,calibration.automated_status==='pass'?'gate-pass':'gate-review'));for(const gate of calibration.validation_gates){const line=document.createElement('div');line.className='gate';line.append(text('span',labelize(gate.name)),text('span',gate.passed?'PASS':'REVIEW',gate.passed?'gate-pass':'gate-review'));line.title=`Actual: ${Array.isArray(gate.actual)?gate.actual.join(', '):gate.actual} · Required: ${gate.required}`;gates.append(line);}}
       const scenarios=$('moonshotScenarios');scenarios.replaceChildren();if(calibration.available){for(const [name,overlap] of Object.entries(calibration.scenario_overlaps??{})){const line=document.createElement('div');line.className='gate';line.append(text('span',labelize(name)),text('span',`Top 25: ${percent(overlap.top_25?.overlap_percent)}`,'subtle'));scenarios.append(line);}cohortLines(scenarios,'Country selection',calibration.cohorts?.country,4);cohortLines(scenarios,'Size-tier selection',calibration.cohorts?.size_tier,4);cohortLines(scenarios,'Leading sectors',calibration.cohorts?.sector,6);}
-      const baseline=$('moonshotBaseline'),forward=data.forward_baseline??{available:false};baseline.replaceChildren();if(!forward.available){baseline.append(text('div','No frozen forward baseline is available.','warning'));}else{baseline.append(text('div',`${number(forward.candidate_count)} candidates frozen`,'positive'),text('div',`Baseline ${date(forward.baseline_as_of)} · ${forward.excluded_candidates.length} excluded`,'subtle'));const horizons=document.createElement('div');horizons.className='horizon-grid';for(const [name,item] of Object.entries(forward.horizons??{})){const card=document.createElement('div');card.className='horizon';card.append(text('strong',name),text('span',labelize(item.status),'badge'),text('span',date(item.eligible_at),'subtle'));horizons.append(card);}baseline.append(horizons,text('div','Results remain pending until each eligibility date.','interpretation'));}
+      const baseline=$('moonshotBaseline'),forward=data.forward_baseline??{available:false};baseline.replaceChildren();if(!forward.available){baseline.append(text('div','No frozen forward baseline is available.','warning'));}else{baseline.append(text('div',`${number(forward.candidate_count)} candidates frozen`,'emph'),text('div',`Baseline ${date(forward.baseline_as_of)} · ${forward.excluded_candidates.length} excluded`,'subtle'));const horizons=document.createElement('div');horizons.className='horizon-grid';for(const name of byHorizon(Object.keys(forward.horizons??{}))){const item=forward.horizons[name];const card=document.createElement('div');card.className='horizon';card.append(text('strong',name),text('span',labelize(item.status),'badge'),text('span',date(item.eligible_at),'subtle'));horizons.append(card);}baseline.append(horizons,text('div','Results remain pending until each eligibility date.','interpretation'));}
     }
     async function loadMoonshots(){
-      const params=new URLSearchParams({run_id:$('runSelect').value,classification:$('moonshotClass').value,country:$('moonshotCountry').value,size_tier:$('moonshotSize').value,search:$('moonshotSearch').value,limit:'100'}),data=await api('/api/moonshot?'+params),unavailable=$('moonshotUnavailable'),content=$('moonshotContent');
+      const params=new URLSearchParams({run_id:$('runSelect').value,classification:$('moonshotClass').value,country:$('moonshotCountry').value,size_tier:$('moonshotSize').value,search:$('moonshotSearch').value,limit:'100'}),ticket=moonshotLoads.start(),data=await api('/api/moonshot?'+params),unavailable=$('moonshotUnavailable'),content=$('moonshotContent');if(moonshotLoads.stale(ticket))return;
       unavailable.hidden=data.available;content.hidden=!data.available;if(!data.available){unavailable.textContent=data.message;$('moonshotSummary').textContent='No saved Moonshot analysis for this snapshot.';return;}
-      $('moonshotSummary').textContent=`Showing ${data.rows.length} of ${number(data.total)} matches · ${data.model_version} · click a company for its Moonshot anatomy`;renderMoonshotCalibration(data);const body=$('moonshotRows');body.replaceChildren();for(const row of data.rows){const tr=document.createElement('tr');tr.dataset.ticker=row.ticker;const cells=[[row.moonshot_rank,''],[row.ticker,'ticker'],[row.company_name,''],[labelize(row.classification),''],[number(row.upside_score),'positive'],[number(row.risk_of_ruin_score),'negative'],[percent(row.moonshot_confidence),''],[percent(row.market_risk_confidence),''],[number(row.average_dollar_volume_30d),''],[percent(row.annualized_volatility_percent),''],[percent(row.maximum_drawdown_percent),''],[row.scenario_rank_range,''],[row.country,''],[labelize(row.size_tier),'']];for(const [value,className] of cells)tr.append(text('td',value,className));body.append(tr);}if(!data.rows.length){const tr=document.createElement('tr'),td=text('td','No Moonshot candidates match these filters.','empty');td.colSpan=15;tr.append(td);body.append(tr);}
+      $('moonshotSummary').textContent=`Showing ${data.rows.length} of ${number(data.total)} matches · ${data.model_version} · click a company for its Moonshot anatomy`;renderMoonshotCalibration(data);const body=$('moonshotRows');body.replaceChildren();for(const row of data.rows){const tr=document.createElement('tr');tr.dataset.ticker=row.ticker;const cells=[[row.moonshot_rank,''],[row.ticker,'ticker'],[row.company_name,''],[labelize(row.classification),''],[number(row.upside_score),''],[number(row.risk_of_ruin_score),''],[percent(row.moonshot_confidence),''],[percent(row.market_risk_confidence),''],[number(row.average_dollar_volume_30d),''],[percent(row.annualized_volatility_percent),''],[percent(row.maximum_drawdown_percent),''],[row.scenario_rank_range,''],[row.country,''],[labelize(row.size_tier),'']];for(const [value,className] of cells)tr.append(text('td',value,className));body.append(tr);}if(!data.rows.length){const tr=document.createElement('tr'),td=text('td','No Moonshot candidates match these filters.','empty');td.colSpan=14;tr.append(td);body.append(tr);}refreshTable('moonshotRows');
     }
     function warningChips(warnings){const root=document.createElement('div');root.className='warning-chips';for(const warning of warnings??[])root.append(text('span',labelize(warning),'warning-chip'));if(!(warnings??[]).length)root.append(text('span','No configured risk warnings','badge'));return root;}
     function moonshotScore(label,value,description,className=''){const card=document.createElement('div');card.className='moonshot-score';card.append(text('span',label,'subtle'),text('strong',number(value),className),text('div',description,'subtle'));return card;}
@@ -326,12 +388,12 @@
       const scores=document.createElement('div');scores.className='moonshot-score-grid';scores.append(moonshotScore('Upside potential',candidate.upside_score,'Alignment with configured growth, operating, valuation, and size signals.','positive'),moonshotScore('Risk of ruin',candidate.risk_of_ruin_score,'Exposure to survival, financing, volatility, drawdown, and trading risks.','negative'),moonshotScore('Evidence confidence',candidate.moonshot_confidence,'Share of applicable factor evidence available; not prediction confidence.'));panels.overview.append(scores);const drivers=document.createElement('div');drivers.className='driver-grid';const upside=document.createElement('div');upside.className='story-card primary';upside.append(text('div','Strongest upside driver','story-label'),text('p',data.explanation?.strongest_upside_driver??'Driver summary unavailable'));const risk=document.createElement('div');risk.className='story-card';risk.append(text('div','Largest risk driver','story-label'),text('p',data.explanation?.largest_risk_driver??'Risk summary unavailable'),warningChips(data.explanation?.risk_warnings));drivers.append(upside,risk);panels.overview.append(drivers);const stats=document.createElement('div');stats.className='market-summary';for(const [label,value] of [['30D average $ volume',number(candidate.average_dollar_volume_30d)],['Annualized volatility',percent(candidate.annualized_volatility_percent)],['Maximum drawdown',percent(candidate.maximum_drawdown_percent)],['Dilution',percent(candidate.dilution_percent)],['Reverse splits (1Y)',number(candidate.reverse_split_count_1y)]]){const stat=document.createElement('div');stat.className='market-stat';stat.append(text('span',label),text('strong',value));stats.append(stat);}panels.overview.append(stats,text('div',data.interpretation_warning,'interpretation'));
       const factors=document.createElement('div');factors.className='factor-columns';factors.append(factorList('Upside-potential factors',candidate.upside_factors??[]),factorList('Risk-of-ruin factors',candidate.risk_factors??[]));panels.factors.append(factors,text('div',`Missing inputs: ${(candidate.missing_inputs??[]).map(labelize).join(', ')||'none'}. Missing evidence reduces confidence and is never silently treated as favorable.`,'interpretation'));
       panels.scenarios.append(text('h3','Rank and classification under stress weights'));const table=document.createElement('div');table.className='table-wrap';const scenarioTable=document.createElement('table'),head=document.createElement('thead'),headRow=document.createElement('tr');for(const label of ['Scenario','Rank','Rank change','Classification','Upside','Risk'])headRow.append(text('th',label));head.append(headRow);const scenarioBody=document.createElement('tbody');for(const [name,row] of Object.entries(data.scenarios??{})){const tr=document.createElement('tr');for(const value of [labelize(name),row.rank,row.rank_change>0?`+${row.rank_change}`:row.rank_change,labelize(row.classification),number(row.upside_score),number(row.risk_of_ruin_score)])tr.append(text('td',value));scenarioBody.append(tr);}scenarioTable.append(head,scenarioBody);table.append(scenarioTable);panels.scenarios.append(table,text('div',`Maximum observed scenario rank range: ${number(data.rank_sensitivity?.rank_range)}. Large movement means the candidate is sensitive to modeling priorities.`,'interpretation'));
-      const forward=data.forward_baseline;if(!forward){panels.forward.append(text('div','This candidate was excluded from the synchronized forward baseline.','warning'));}else{panels.forward.append(text('h3',`Frozen baseline · ${labelize(forward.tracking_status)}`),text('div',`Benchmark: ${forward.benchmark} · Baseline: ${date(forward.baseline_as_of)}`,'subtle'));const horizons=document.createElement('div');horizons.className='horizon-grid';for(const [name,item] of Object.entries(forward.horizons??{})){const card=document.createElement('div');card.className='horizon';card.append(text('strong',name),text('span',labelize(item.status),'badge'),text('span',`Eligible ${date(item.eligible_at)}`,'subtle'));horizons.append(card);}panels.forward.append(horizons,text('div','No outcome should be judged before its fixed eligibility date. The baseline cannot be rewritten after seeing returns.','interpretation'));}
+      const forward=data.forward_baseline;if(!forward){panels.forward.append(text('div','This candidate was excluded from the synchronized forward baseline.','warning'));}else{panels.forward.append(text('h3',`Frozen baseline · ${labelize(forward.tracking_status)}`),text('div',`Benchmark: ${forward.benchmark} · Baseline: ${date(forward.baseline_as_of)}`,'subtle'));const horizons=document.createElement('div');horizons.className='horizon-grid';for(const name of byHorizon(Object.keys(forward.horizons??{}))){const item=forward.horizons[name];const card=document.createElement('div');card.className='horizon';card.append(text('strong',name),text('span',labelize(item.status),'badge'),text('span',`Eligible ${date(item.eligible_at)}`,'subtle'));horizons.append(card);}panels.forward.append(horizons,text('div','No outcome should be judged before its fixed eligibility date. The baseline cannot be rewritten after seeing returns.','interpretation'));}
       body.append(...Object.values(panels));activateTerminalTab(tabs,panels,'overview');$('tickerDialog').showModal();}catch(error){notify(error.message);}}
     let watchlistData={watchlists:[]};
     function activeWatchlist(){return watchlistData.watchlists.find(item=>item.id===$('watchlistSelect').value);}
     async function loadWatchlists(preferredId){const params=new URLSearchParams({run_id:$('runSelect').value});watchlistData=await api('/api/watchlists?'+params);const select=$('watchlistSelect'),current=preferredId??select.value;select.replaceChildren(...watchlistData.watchlists.map(item=>{const option=document.createElement('option');option.value=item.id;option.textContent=`${item.name} (${item.items.length})`;return option;}));if(watchlistData.watchlists.some(item=>item.id===current))select.value=current;renderWatchlist();}
-    function renderWatchlist(){const watchlist=activeWatchlist(),empty=$('watchlistEmpty'),table=$('watchlistTable'),body=$('watchlistRows'),warnings=$('watchlistWarnings');body.replaceChildren();warnings.replaceChildren(...(watchlistData.comparison_warnings??[]).map(message=>text('div',message,'warning')));if(!watchlist){empty.hidden=false;table.hidden=true;$('deleteWatchlist').disabled=true;return;}$('deleteWatchlist').disabled=false;empty.hidden=watchlist.items.length>0;empty.textContent='This watchlist is empty. Add a ticker above or track one from the explorer.';table.hidden=!watchlist.items.length;const previous=watchlistData.previous_run_id?`Changes compare the selected run with ${watchlistData.previous_run_id}.`:'No earlier indexed run is available for change calculations.';$('watchlistSummary').textContent=`${watchlist.items.length} tracked candidate${watchlist.items.length===1?'':'s'}. ${previous}`;for(const item of watchlist.items){const tr=document.createElement('tr');if(item.current_status)tr.dataset.ticker=item.ticker;const rankDelta=item.rank_change==null?'—':`${item.rank_change>0?'+':''}${number(item.rank_change)}`,scoreDelta=item.score_change==null?'—':`${item.score_change>0?'+':''}${number(item.score_change)}`;[[item.ticker,'ticker'],[item.company_name,''],[item.current_status??'Not present',''],[item.current_rank,''],[rankDelta,item.rank_change>0?'positive':item.rank_change<0?'negative':''],[number(item.current_score),''],[scoreDelta,item.score_change>0?'positive':item.score_change<0?'negative':''],[item.previous_status,''],[item.country,''],[date(item.added_at),'']].forEach(([value,className])=>tr.append(text('td',value,className)));const action=document.createElement('td'),remove=text('button','Remove','small-button danger');remove.dataset.remove=item.ticker;action.append(remove);tr.append(action);body.append(tr);}}
+    function renderWatchlist(){const watchlist=activeWatchlist(),empty=$('watchlistEmpty'),table=$('watchlistTable'),body=$('watchlistRows'),warnings=$('watchlistWarnings');body.replaceChildren();warnings.replaceChildren(...(watchlistData.comparison_warnings??[]).map(message=>text('div',message,'warning')));if(!watchlist){empty.hidden=false;table.hidden=true;$('deleteWatchlist').disabled=true;return;}$('deleteWatchlist').disabled=false;empty.hidden=watchlist.items.length>0;empty.textContent='This watchlist is empty. Add a ticker above or track one from the explorer.';table.hidden=!watchlist.items.length;const previous=watchlistData.previous_run_id?`Changes compare the selected run with ${watchlistData.previous_run_id}.`:'No earlier indexed run is available for change calculations.';$('watchlistSummary').textContent=`${watchlist.items.length} tracked candidate${watchlist.items.length===1?'':'s'}. ${previous}`;for(const item of watchlist.items){const tr=document.createElement('tr');if(item.current_status)tr.dataset.ticker=item.ticker;const rankDelta=item.rank_change==null?'—':`${item.rank_change>0?'+':''}${number(item.rank_change)}`,scoreDelta=item.score_change==null?'—':`${item.score_change>0?'+':''}${number(item.score_change)}`;[[item.ticker,'ticker'],[item.company_name,''],[item.current_status??'Not present',''],[item.current_rank,''],[rankDelta,item.rank_change>0?'positive':item.rank_change<0?'negative':''],[number(item.current_score),''],[scoreDelta,item.score_change>0?'positive':item.score_change<0?'negative':''],[item.previous_status,''],[item.country,''],[date(item.added_at),'']].forEach(([value,className])=>tr.append(text('td',value,className)));const action=document.createElement('td'),remove=text('button','Remove','small-button danger');remove.dataset.remove=item.ticker;action.append(remove);tr.append(action);body.append(tr);}refreshTable('watchlistRows');}
     async function createWatchlist(name){const created=await api('/api/watchlists',{method:'POST',body:JSON.stringify({name})});$('watchlistName').value='';await loadWatchlists(created.id);return created;}
     async function addToWatchlist(ticker){ticker=String(ticker??'').trim();if(!ticker)throw new Error('Enter a ticker to track');let watchlist=activeWatchlist();if(!watchlist)watchlist=await createWatchlist('Research Watchlist');await api(`/api/watchlists/${encodeURIComponent(watchlist.id)}/items`,{method:'POST',body:JSON.stringify({ticker})});$('watchTicker').value='';await loadWatchlists(watchlist.id);notify(`${ticker.toUpperCase()} added to ${watchlist.name}`);}
     function movements(target,rows,positive){ const root=$(target); root.replaceChildren(); for(const row of rows.slice(0,7)){ const line=document.createElement('div'); line.className='movement'; line.append(text('span',row.ticker,'ticker'),text('span',`${row.old_rank} → ${row.new_rank} (${row.rank_change>0?'+':''}${row.rank_change})`,positive?'positive':'negative')); root.append(line); } }
@@ -381,7 +443,6 @@
     const compact=value=>{ if(value==null) return '—'; const abs=Math.abs(value); const sign=value<0?'-':''; if(abs>=1e9) return `${sign}${(abs/1e9).toFixed(2)}B`; if(abs>=1e6) return `${sign}${(abs/1e6).toFixed(1)}M`; if(abs>=1e3) return `${sign}${(abs/1e3).toFixed(1)}K`; return number(value); };
     const fmt=(kind,value)=>{ if(value==null) return '—'; switch(kind){ case 'money': return compact(value); case 'percent': return `${value>=0?'':''}${(value*100).toFixed(1)}%`; case 'points': return `${value>=0?'+':''}${(value*100).toFixed(1)} pts`; case 'multiple': return `${Number(value).toFixed(2)}×`; case 'count': return number(Math.round(value)); case 'flag': return value?'Yes':'No'; default: return number(value); } };
     const basisChip=basis=>text('span',basis==='score_v3'?'v3':basis==='score_v2'?'v2':'official',`chip ${basis==='score_v3'?'v3':basis==='score_v2'?'v2':'official'}`);
-    function queueMetric(label,value){const card=document.createElement('div');card.className='metric';card.append(text('span',label),text('strong',value));return card;}
     const SCREEN_LABELS={passes:'Passes · v3',passes_bank_lane:'Passes · bank',low_v3_quintile:'Low v3 quintile',bank_dearer_half:'Bank, dearer half',rejected_by_filters:'Rejected by filters',not_scored_by_v3:'Not scored by v3',investment_fund:'Investment fund',below_liquidity_floor:'Illiquid',duplicate_listing:'Duplicate listing'};
     const SCREEN_CHIPS={passes:'chip passes',passes_bank_lane:'chip passes',low_v3_quintile:'chip low',bank_dearer_half:'chip low',rejected_by_filters:'chip rejected',below_liquidity_floor:'chip rejected'};
     const FUND_LABELS={closed_end_fund:'closed-end fund',business_development_company:'business development company'};
@@ -389,20 +450,45 @@
     function screenChip(row){const status=row.screen_status;if(!status)return '—';const chip=text('span',SCREEN_LABELS[status]||labelize(status),SCREEN_CHIPS[status]||'chip');
       if(status==='duplicate_listing'&&row.duplicate_of)chip.title=`Same company as ${row.duplicate_of}, which is kept`;else if(status==='rejected_by_filters')chip.title=row.score_v3_exclusion_reasons||'';else if(status==='below_liquidity_floor')chip.title='30-day average dollar volume below the floor';else if(status==='investment_fund')chip.title=`EDGAR filings show a ${FUND_LABELS[row.investment_fund]||'fund'}, not an operating company`;else if(status==='passes_bank_lane'||status==='bank_dearer_half')chip.title=`Earnings yield percentile ${Math.round(row.bank_earnings_yield_percentile)} of 100 among tradeable banks v3 cannot score`;return chip;}
     function insiderCell(row){const count=row.ins_purchase_count_long;if(count==null)return '—';const span=text('span',number(count));span.title=row.ins_data_through?`Form 4 open-market purchases over 12 months, data through ${row.ins_data_through}`:'Form 4 open-market purchases over 12 months';return span;}
+    // One bar for the whole run: each group's width is its share of companies, and the chips below name every group.
+    function screenFunnel(byScreen,chosen){const entries=Object.entries(SCREEN_LABELS).filter(([status])=>byScreen[status]!=null),total=entries.reduce((sum,[status])=>sum+byScreen[status],0),passing=(byScreen.passes||0)+(byScreen.passes_bank_lane||0);
+      const bar=document.createElement('div');bar.className='funnel-bar';const chips=document.createElement('div');chips.className='funnel-chips';
+      entries.forEach(([status,label],index)=>{const count=byScreen[status],share=total?count/total*100:0,tone=status.startsWith('passes')?'pass':index%2?'alt':'plain',on=status===chosen||(chosen==='passing'&&status.startsWith('passes'));
+        const tip=`${label}\n${number(count)} of ${number(total)} companies (${share.toFixed(1)}%)`;
+        if(count){const segment=document.createElement('button');segment.type='button';segment.className=`funnel-seg ${tone}${on?' active':''}`;segment.style.flex=`${count} 0 0`;segment.dataset.screen=status;segment.dataset.tip=tip;segment.setAttribute('aria-label',tip.replace('\n',': '));if(share>=6)segment.append(text('span',number(count)));bar.append(segment);}
+        const chipButton=document.createElement('button');chipButton.type='button';chipButton.className=`funnel-chip${on?' active':''}`;chipButton.dataset.screen=status;chipButton.dataset.tip=tip;const swatch=document.createElement('i');swatch.className=tone;chipButton.append(swatch,text('span',label),text('strong',number(count)));chips.append(chipButton);});
+      return [text('div',`${number(total)} companies in this run · ${number(passing)} pass (${total?(passing/total*100).toFixed(1):0}%) · click a group to list it`,'subtle'),bar,chips];}
+    const tip=document.createElement('div');tip.id='tip';tip.hidden=true;document.body.append(tip);
+    document.addEventListener('mouseover',event=>{const target=event.target.closest?.('[data-tip]');tip.hidden=!target;if(target)tip.textContent=target.dataset.tip;});
+    document.addEventListener('mousemove',event=>{if(tip.hidden)return;tip.style.left=`${Math.max(8,Math.min(event.clientX+12,innerWidth-tip.offsetWidth-8))}px`;tip.style.top=`${event.clientY+16+tip.offsetHeight>innerHeight?event.clientY-tip.offsetHeight-8:event.clientY+16}px`;});
+    // Small multiples: one panel per horizon, one bar per quintile, each panel on its own scale so short horizons stay readable.
+    const QUINTILE_STATS=[['median_excess','Median','%','median return over the benchmark'],['trimmed_mean_excess','Trimmed mean','%','trimmed mean return over the benchmark'],['win_rate_percent','Win rate','%','share of names that beat the benchmark']];
+    function quintilePanel(horizon,values,unit,meaning){const panel=document.createElement('div');panel.className='qpanel';panel.append(text('div',horizon,'qpanel-title'));const plot=document.createElement('div');plot.className='qplot';
+      const low=Math.min(0,...values),high=Math.max(0,...values),span=high-low||1,top=16,height=72,y=value=>top+(high-value)/span*height,zero=y(0);
+      const axis=document.createElement('div');axis.className='qzero';axis.style.top=`${zero}px`;plot.append(axis);
+      values.forEach((value,index)=>{const column=document.createElement('div');column.className='qcol';column.style.left=`${index*20}%`;column.dataset.tip=`${horizon} · Q${index+1}${index===0?' (lowest scores)':index===values.length-1?' (highest scores)':''}\n${value>0&&!meaning.startsWith('share')?'+':''}${number(value)}${unit} ${meaning}`;
+        const bar=document.createElement('div');bar.className=`qbar ${value<0?'down':'up'}`;bar.style.top=`${Math.min(zero,y(value))}px`;bar.style.height=`${Math.max(1,Math.abs(y(value)-zero))}px`;
+        const label=text('div',Number(value).toFixed(1),'qvalue');label.style.top=`${value<0?y(value)+2:y(value)-14}px`;
+        const name=text('div',`Q${index+1}`,'qname');column.append(bar,label,name);plot.append(column);});
+      panel.append(plot);return panel;}
+    function quintileCharts(horizons,quantiles){const wrap=document.createElement('div'),controls=document.createElement('div'),grid=document.createElement('div'),caption=text('div','','subtle');controls.className='mode-buttons';grid.className='qgrid';
+      const draw=key=>{const [,label,unit,meaning]=QUINTILE_STATS.find(item=>item[0]===key);for(const button of controls.children)button.classList.toggle('active',button.dataset.stat===key);grid.replaceChildren(...horizons.filter(h=>quantiles[h]?.[key]).map(h=>quintilePanel(h,quantiles[h][key],unit,meaning)));caption.textContent=`${label}: ${meaning}, in percent. Q1 is the lowest-scored fifth, Q5 the highest. Each panel has its own scale.`;};
+      for(const [key,label] of QUINTILE_STATS){const button=text('button',label);button.type='button';button.dataset.stat=key;button.addEventListener('click',()=>draw(key));controls.append(button);}
+      wrap.append(controls,grid,caption);draw('median_excess');return wrap;}
     let screenEvidenceRun=null;
     async function loadScreenEvidence(){const run=$('runSelect').value;if(screenEvidenceRun===run)return;screenEvidenceRun=run;const strip=$('screenEvidence'),caption=$('screenEvidenceCaption');strip.replaceChildren();caption.textContent='';
       let data;try{data=await api('/api/evidence?'+new URLSearchParams({run_id:run}));}catch(error){return;}
       const horizon=((data.quantiles||{}).score_v3||{})['1Y'];if(!data.available||!horizon||!horizon.median_excess)return;
       const cov=data.coverage||{};caption.textContent=`Backtest, 1-year return over the benchmark by v3 quintile (${cov.first_period||'?'} to ${cov.last_period||'?'}, survivorship-inflated): median and share of names that beat it`;
-      horizon.median_excess.forEach((median,index)=>{const quintile=index+1,card=document.createElement('div');card.className='return-card'+(quintile>=3?' pass':'');card.append(text('span',`Q${quintile}${quintile>=3?' · passes':''}`),text('strong',`${median>=0?'+':''}${number(median)}%`),text('div',`${number(horizon.win_rate_percent?.[index])}% beat`,'subtle'));strip.append(card);});}
+      horizon.median_excess.forEach((median,index)=>{const quintile=index+1,card=document.createElement('div');card.className='return-card'+(quintile>=3?' pass':'');card.append(text('span',`Q${quintile}${quintile>=3?' · passes':''}`),text('strong',`${median>=0?'+':''}${number(median)}%`,signClass(median)),text('div',`${number(horizon.win_rate_percent?.[index])}% beat`,'subtle'));strip.append(card);});}
     const REVIEW_LABELS={clear:'Clear',caution:'Caution',avoid:'Avoid',not_reviewed:'Not reviewed'};
     function reviewChip(row,meta){const review=row.ai_review;if(!review)return '—';const verdict=review.verdict;const label=REVIEW_LABELS[verdict]||'Failed check';const css=`chip ${verdict?'review-'+verdict:''}`;
       const chip=meta&&meta.report_url?document.createElement('a'):document.createElement('span');chip.className=css;chip.textContent=label+(meta&&meta.dry_run?' · dry run':'');
       if(meta&&meta.report_url){chip.href=`${meta.report_url}#name-${String(row.ticker).replace(/[^A-Za-z0-9]/g,'-')}`;chip.target='_blank';chip.rel='noopener';chip.addEventListener('click',event=>event.stopPropagation());}
       chip.title=review.deciding_reason||(verdict?'':'This review failed validation and is not counted');return chip;}
     async function loadQueue(){
-      const params=new URLSearchParams({run_id:$('runSelect').value,screen:$('queueScreen').value,sort:$('queueSort').value,country:$('queueCountry').value,sector:$('queueSector').value,search:$('queueSearch').value,limit:'1000'});
-      const data=await api('/api/research-queue?'+params);
+      const params=new URLSearchParams({run_id:$('runSelect').value,screen:$('queueScreen').value,sort:'queue',country:$('queueCountry').value,sector:$('queueSector').value,search:$('queueSearch').value,limit:'1000'});
+      const ticket=queueLoads.start(),data=await api('/api/research-queue?'+params);if(queueLoads.stale(ticket))return;
       $('queueUnavailable').hidden=data.available;$('queueContent').hidden=!data.available;
       if(!data.available){$('queueUnavailable').textContent=data.message;$('queueSummary').textContent='No research screen for this snapshot.';return;}
       loadScreenEvidence().catch(()=>{});
@@ -410,7 +496,7 @@
       const notice=$('screenNotice');notice.hidden=data.screen_available;if(!data.screen_available)notice.textContent=`This snapshot's queue was exported before the screen existed. Rescore it to add screen statuses: python main.py --rescore-run ${data.run_id}`;
       $('queueSummary').textContent=data.screen_available?`${number((byScreen.passes||0)+(byScreen.passes_bank_lane||0))} of ${number(summary.queued)} companies pass the screen (${number(byScreen.passes)} v3, ${number(byScreen.passes_bank_lane||0)} banks) · showing ${number(data.rows.length)}${data.total>data.rows.length?` of ${number(data.total)}`:''} · click a company for its terminal`:`Showing ${number(data.rows.length)} of ${number(data.total)} queued companies`;
       const metrics=$('queueMetrics');metrics.replaceChildren();
-      if(data.screen_available)for(const [status,label] of Object.entries(SCREEN_LABELS)){if(byScreen[status]==null)continue;const card=queueMetric(label,number(byScreen[status]||0));card.dataset.screen=status;if(status===chosen||(chosen==='passing'&&status.startsWith('passes')))card.classList.add('active');metrics.append(card);}
+      if(data.screen_available)metrics.append(...screenFunnel(byScreen,chosen));
       const sector=$('queueSector');const current=sector.value;sector.replaceChildren(new Option('All sectors',''),...data.sectors.map(name=>new Option(name,name)));sector.value=current;
       const body=$('queueRows');body.replaceChildren();
       for(const row of data.rows){const tr=document.createElement('tr');tr.dataset.ticker=row.ticker;
@@ -418,10 +504,11 @@
         const cells=[row.ticker,row.company_name,screenChip(row),quintileText(row),row.score_v3==null?'—':number(row.score_v3),volume,insiderCell(row),fmt('multiple',row.pit_sales_yield),fmt('percent',row.pit_operating_margin_ttm),fmt('percent',row.pit_fcf_margin_ttm),fmt('percent',row.pit_share_change_1y),row.country,row.sector,reviewChip(row,data.ai_review)];
         cells.forEach((value,index)=>{const td=document.createElement('td');if(value instanceof Node)td.append(value);else td.textContent=value??'—';if(index===0)td.className='ticker';tr.append(td);});
         const action=document.createElement('td'),track=text('button','Track','small-button');track.dataset.watch=row.ticker;action.append(track);tr.append(action);body.append(tr);}
-      if(!data.rows.length){const tr=document.createElement('tr');const td=text('td','No companies match these filters.','empty');td.colSpan=14;tr.append(td);body.append(tr);}
+      if(!data.rows.length){const tr=document.createElement('tr');const td=text('td','No companies match these filters.','empty');td.colSpan=15;tr.append(td);body.append(tr);}
+      refreshTable('queueRows');
     }
     const icClass=value=>value==null?'ic-flat':value>0.02?'ic-pos':value<-0.02?'ic-neg':'ic-flat';
-    function evidenceTable(headers,rows){const wrap=document.createElement('div');wrap.className='table-wrap';const table=document.createElement('table');const thead=document.createElement('thead');const hr=document.createElement('tr');headers.forEach(h=>hr.append(text('th',h)));thead.append(hr);const tbody=document.createElement('tbody');for(const row of rows){const tr=document.createElement('tr');row.forEach(cell=>{const td=document.createElement('td');if(cell instanceof Node)td.append(cell);else td.textContent=cell??'—';tr.append(td);});tbody.append(tr);}table.append(thead,tbody);wrap.append(table);return wrap;}
+    function evidenceTable(headers,rows){const wrap=document.createElement('div');wrap.className='table-wrap';const table=document.createElement('table');const thead=document.createElement('thead');const hr=document.createElement('tr');headers.forEach(h=>hr.append(text('th',h)));thead.append(hr);const tbody=document.createElement('tbody');for(const row of rows){const tr=document.createElement('tr');row.forEach(cell=>{const td=document.createElement('td');if(cell instanceof Node)td.append(cell);else td.textContent=cell??'—';tr.append(td);});tbody.append(tr);}headers.forEach((_,column)=>{if(!column)return;const cells=[...tbody.rows].map(row=>row.cells[column]).filter(Boolean),values=cells.map(cell=>cell.textContent.trim()).filter(value=>value&&value!=='—');if(values.length&&values.every(value=>NUMERIC.test(value))){hr.cells[column].classList.add('num');cells.forEach(cell=>cell.classList.add('num'));}});table.append(thead,tbody);wrap.append(table);return wrap;}
     function evidenceCard(title,subtitle){const card=document.createElement('div');card.className='evidence-card';card.append(text('h3',title));if(subtitle)card.append(text('div',subtitle,'subtle'));return card;}
     const REGIME_LABELS={uptrend:'Uptrend',downtrend:'Downtrend',correction:'Correction',bear:'Bear market'};
     const pctText=value=>value==null?'—':`${value>0?'+':''}${number(value)}%`;
@@ -490,6 +577,7 @@
         for(const node of [inputs,v3]){const td=document.createElement('td');td.append(node);tr.append(td);}
         for(const label of HORIZONS){const o=row.outcomes[label]||{};const value=o.excess_return_percent;tr.append(text('td',value!=null?pctText(value):o.status==='pending'?'pending':o.status==='unresolved_stale'?'stopped trading':labelize(o.status),signClass(value)));}
         body.append(tr);}
+      refreshTable('largeCapRows');
       $('largeCapNote').textContent=`${data.interpretation_warning??''} Inputs shows how many of the four improvement-v1 inputs the name had; a name missing fundamentals is ranked on what it has, sometimes momentum alone. Returns are against SPY over each horizon and decide nothing until 12 cohorts reach 6M.`;
     }
     async function loadEvidence(){
@@ -497,17 +585,17 @@
       $('evidenceUnavailable').hidden=data.available;$('evidenceContent').hidden=!data.available;
       if(!data.available){$('evidenceUnavailable').textContent=data.message;$('evidenceSummary').textContent='No backtest for this snapshot.';return;}
       const cov=data.coverage||{};$('evidenceSummary').textContent=`${data.fallback_from_run_id?`Newest backtest, from run ${data.fallback_from_run_id} · `:''}${number(cov.periods)} month-ends (${cov.first_period} to ${cov.last_period}) · ${number(cov.usable_tickers)} tickers · ${compact(cov.observations)} observations${data.fundamental_coverage?` · fundamentals on ${number(data.fundamental_coverage.tickers_with_history)} filers`:''}${data.insider_coverage?` · Form 4 on ${number(data.insider_coverage.tickers_with_history)} filers`:''}`;
-      const root=$('evidenceContent');root.replaceChildren();const H=data.horizons;
+      const root=$('evidenceContent');root.replaceChildren();const H=byHorizon(data.horizons),tH=H.includes('6M')?'6M':H[H.length-1];
       const ic=data.information_coefficient;const order=[...data.composites,...Object.keys(ic).filter(k=>!data.composites.includes(k)&&(k.startsWith('pit_')||k.startsWith('ins_')||k.startsWith('v2_')))];
       const icCard=evidenceCard('Rank correlation with forward excess return','Spearman IC, mean over month-ends. Positive share is the percent of months in the expected direction. Composites first, then individual signals.');
-      icCard.append(evidenceTable(['Signal',...H.map(h=>`${h} IC`),`${H[H.length-1]} t`,'Positive'],order.map(k=>{const cells=[labelize(k.replace(/^(pit_|ins_|v2_)/,''))];for(const h of H){const st=ic[k]?.[h];cells.push(st?text('span',number(st.mean),icClass(st.mean)):'—');}const last=ic[k]?.[H[H.length-1]];cells.push(last?number(last.t_stat):'—',last?`${number(last.positive_share_percent)}%`:'—');return cells;})));root.append(icCard);
+      icCard.append(evidenceTable(['Signal',...H.map(h=>`${h} IC`),`${tH} t`,'Positive'],order.map(k=>{const cells=[labelize(k.replace(/^(pit_|ins_|v2_)/,''))];for(const h of H){const st=ic[k]?.[h];cells.push(st?text('span',number(st.mean),icClass(st.mean)):'—');}const last=ic[k]?.[tH];cells.push(last?number(last.t_stat):'—',last?`${number(last.positive_share_percent)}%`:'—');return cells;})));root.append(icCard);
       for(const c of data.composites){const q=data.quantiles[c]||{};const qCard=evidenceCard(`${labelize(c)} · outcomes by score quintile`,'Q1 is the lowest-scored fifth each month, Q5 the highest. Medians and trimmed means describe the typical name; means are tail-driven in this universe.');
         const rows=[];for(const h of H){const st=q[h];if(!st)continue;const n=st.median_excess.length;rows.push([h,'median',...st.median_excess.map(v=>number(v)),number(st.median_spread)]);rows.push([h,'trimmed mean',...st.trimmed_mean_excess.map(v=>number(v)),number(st.trimmed_mean_excess[n-1]-st.trimmed_mean_excess[0])]);rows.push([h,'win rate %',...st.win_rate_percent.map(v=>number(v)),number(st.win_rate_percent[n-1]-st.win_rate_percent[0])]);}
-        const n=data.quantile_count||5;qCard.append(evidenceTable(['Horizon','Statistic',...Array.from({length:n},(_,i)=>`Q${i+1}`),`Q${n} − Q1`],rows));root.append(qCard);}
+        const n=data.quantile_count||5;const numbers=document.createElement('details');numbers.className='numbers';numbers.append(text('summary','Show numbers'),evidenceTable(['Horizon','Statistic',...Array.from({length:n},(_,i)=>`Q${i+1}`),`Q${n} − Q1`],rows));qCard.append(quintileCharts(H,q),numbers);root.append(qCard);}
       const topCard=evidenceCard('Top-N baskets','Equal-weight selections each month-end. Median and hit rate describe individual picks; the compounded row is the monthly-rebalanced basket over the whole period.');
       const topRows=[];for(const c of data.composites){for(const nKey of Object.keys(data.top_n_results[c]||{})){for(const h of H){const st=data.top_n_results[c][nKey]?.[h];if(!st)continue;topRows.push([labelize(c),nKey,h,number(st.mean_excess),number(st.median_excess),`${number(st.hit_rate_percent)}%`,data.turnover[c]?.[nKey]==null?'—':`${number(data.turnover[c][nKey])}%`]);}const comp=data.compounded[c]?.[nKey];if(comp)topRows.push([labelize(c),nKey,'compounded',`${number(comp.portfolio_return_percent)}% vs ${number(comp.benchmark_return_percent)}%`,'—','—','—']);}}
       topCard.append(evidenceTable(['Model','N','Horizon','Mean excess','Median excess','Hit rate','Turnover'],topRows));root.append(topCard);
-      const fd=data.filter_diagnostics;if(Object.keys(fd).length){const fCard=evidenceCard('Exclusion filters · excluded vs retained','A useful filter leaves the excluded group with the worse median and win rate.');const rows=[];for(const [model,entry] of Object.entries(fd)){for(const [h,groups] of Object.entries(entry.horizons)){for(const g of ['excluded','retained']){const st=groups[g];if(st)rows.push([labelize(model),h,g,number(st.observations),number(st.median_excess),number(st.trimmed_mean_excess),`${number(st.win_rate_percent)}%`]);}}fCard.append(text('div',`Rules: ${entry.rules.join('; ')}`,'subtle'));}fCard.append(evidenceTable(['Model','Horizon','Group','Obs.','Median','Trimmed mean','Win rate'],rows));root.append(fCard);}
+      const fd=data.filter_diagnostics;if(Object.keys(fd).length){const fCard=evidenceCard('Exclusion filters · excluded vs retained','A useful filter leaves the excluded group with the worse median and win rate.');const rows=[];for(const [model,entry] of Object.entries(fd)){for(const h of byHorizon(Object.keys(entry.horizons))){const groups=entry.horizons[h];for(const g of ['excluded','retained']){const st=groups[g];if(st)rows.push([labelize(model),h,g,number(st.observations),number(st.median_excess),number(st.trimmed_mean_excess),`${number(st.win_rate_percent)}%`]);}}fCard.append(text('div',`Rules: ${entry.rules.join('; ')}`,'subtle'));}fCard.append(evidenceTable(['Model','Horizon','Group','Obs.','Median','Trimmed mean','Win rate'],rows));root.append(fCard);}
       const lCard=evidenceCard('Limitations','Read every number above with these in mind.');const ul=document.createElement('ul');for(const item of data.limitations)ul.append(text('li',item));lCard.append(ul);root.append(lCard);
     }
     function rankStrip(ranks){const strip=document.createElement('div');strip.className='rank-strip';if(ranks.screen_status){const card=document.createElement('div');card.className='rank-card';card.append(text('span','Research screen'),text('strong',SCREEN_LABELS[ranks.screen_status]||labelize(ranks.screen_status)));card.append(text('div',ranks.v3_quintile?`v3 quintile Q${ranks.v3_quintile}`:ranks.bank_earnings_yield_percentile!=null?`bank earnings yield p${Math.round(ranks.bank_earnings_yield_percentile)}`:'no v3 quintile','subtle'));strip.append(card);}
@@ -528,9 +616,10 @@
       const factorIntro=document.createElement('div');factorIntro.className='market-summary';for(const [label,value] of [['Technical points',`${number(candidate.score_story.technical_points)} / ${number(candidate.score_story.technical_max_points)}`],['Run median',number(candidate.score_story.discovery_median)],['Vs median',candidate.score_story.score_vs_median==null?'—':`${candidate.score_story.score_vs_median>=0?'+':''}${number(candidate.score_story.score_vs_median)}`],['Candidate pool',number(candidate.score_story.successful_candidate_count)],['Data gaps',number(candidate.score_story.data_gaps.length)]]){const stat=document.createElement('div');stat.className='market-stat';stat.append(text('span',label),text('strong',value));factorIntro.append(stat);}const factors=document.createElement('div');factors.className='factor-columns';factors.append(factorList('Technical factors',candidate.technical_factors),factorList('Fundamental factors',candidate.fundamental_factors));panels.score.append(factorIntro,factors,text('div','Factor points show contribution to the configured score. Unused points are not a loss forecast; they identify where a candidate aligns less strongly with this research screen.','interpretation'));
       panels.history.append(text('h3','Indexed score timeline'),text('div',`Best rank ${history.best_rank??'—'} · Worst rank ${history.worst_rank??'—'} · ${history.status_transition_count} status transitions`,'subtle'));const timeline=document.createElement('div');timeline.className='timeline';for(const point of history.timeline){timeline.append(text('div',date(point.completed_at),'subtle'));const detail=document.createElement('div');detail.className='timeline-point';detail.append(text('strong',`${point.status} · Rank ${point.rank??'—'}`),text('div',`Score ${number(point.discovery_score)} · Fundamental confidence ${number(point.fundamental_confidence)}% · ${point.fundamental_data_quality??'unknown quality'}`,'subtle'));timeline.append(detail);}panels.history.append(timeline);body.append(...Object.values(panels));activateTerminalTab(tabs,panels,'overview');$('tickerDialog').showModal();
       }catch(error){notify(error.message);}}
-    $('refreshButton').addEventListener('click',()=>loadCandidates().catch(error=>notify(error.message))); $('searchFilter').addEventListener('keydown',event=>{if(event.key==='Enter') $('refreshButton').click();});
-    $('moonshotApply').addEventListener('click',()=>loadMoonshots().catch(error=>notify(error.message)));$('moonshotSearch').addEventListener('keydown',event=>{if(event.key==='Enter')$('moonshotApply').click();});$('moonshotRows').addEventListener('click',event=>{const row=event.target.closest('tr[data-ticker]');if(row)openMoonshot(row.dataset.ticker);});
-    $('queueApply').addEventListener('click',()=>loadQueue().catch(error=>notify(error.message)));$('queueSearch').addEventListener('keydown',event=>{if(event.key==='Enter')$('queueApply').click();});for(const id of ['queueScreen','queueSort','queueCountry','queueSector'])$(id).addEventListener('change',()=>$('queueApply').click());$('queueMetrics').addEventListener('click',event=>{const card=event.target.closest('[data-screen]');if(!card)return;$('queueScreen').value=card.dataset.screen;$('queueApply').click();});$('queueRows').addEventListener('click',event=>{const track=event.target.closest('button[data-watch]');if(track){addToWatchlist(track.dataset.watch).catch(error=>notify(error.message));return;}const row=event.target.closest('tr[data-ticker]');if(row)openTicker(row.dataset.ticker);});$('runSelect').addEventListener('change',()=>Promise.all([loadMarket(),loadQueue(),loadEvidence(),loadLargeCaps()]).catch(error=>notify(error.message)));
+    const reloadCandidates=()=>loadCandidates().catch(error=>notify(error.message)),reloadMoonshots=()=>loadMoonshots().catch(error=>notify(error.message)),reloadQueue=()=>loadQueue().catch(error=>notify(error.message));
+    liveSearch('searchFilter',reloadCandidates);for(const id of ['statusFilter','countryFilter'])$(id).addEventListener('change',reloadCandidates);
+    liveSearch('moonshotSearch',reloadMoonshots);for(const id of ['moonshotClass','moonshotCountry','moonshotSize'])$(id).addEventListener('change',reloadMoonshots);$('moonshotRows').addEventListener('click',event=>{const row=event.target.closest('tr[data-ticker]');if(row)openMoonshot(row.dataset.ticker);});
+    liveSearch('queueSearch',reloadQueue);for(const id of ['queueScreen','queueCountry','queueSector'])$(id).addEventListener('change',reloadQueue);$('queueMetrics').addEventListener('click',event=>{const card=event.target.closest('[data-screen]');if(!card)return;$('queueScreen').value=card.dataset.screen;reloadQueue();});$('queueRows').addEventListener('click',event=>{const track=event.target.closest('button[data-watch]');if(track){addToWatchlist(track.dataset.watch).catch(error=>notify(error.message));return;}const row=event.target.closest('tr[data-ticker]');if(row)openTicker(row.dataset.ticker);});$('runSelect').addEventListener('change',()=>Promise.all([loadMarket(),loadQueue(),loadEvidence(),loadLargeCaps()]).catch(error=>notify(error.message)));
     $('compareButton').addEventListener('click',loadComparison);$('compareTickers').addEventListener('keydown',event=>{if(event.key==='Enter')loadComparison();});
     $('candidateRows').addEventListener('click',event=>{const track=event.target.closest('button[data-watch]');if(track){addToWatchlist(track.dataset.watch).catch(error=>notify(error.message));return;}const row=event.target.closest('tr[data-ticker]');if(row)openTicker(row.dataset.ticker);});
     $('watchlistSelect').addEventListener('change',renderWatchlist);$('createWatchlist').addEventListener('click',()=>createWatchlist($('watchlistName').value).catch(error=>notify(error.message)));$('watchlistName').addEventListener('keydown',event=>{if(event.key==='Enter')$('createWatchlist').click();});$('addWatchTicker').addEventListener('click',()=>addToWatchlist($('watchTicker').value).catch(error=>notify(error.message)));$('watchTicker').addEventListener('keydown',event=>{if(event.key==='Enter')$('addWatchTicker').click();});$('deleteWatchlist').addEventListener('click',async()=>{const watchlist=activeWatchlist();if(!watchlist||!confirm(`Delete ${watchlist.name}?`))return;try{await api(`/api/watchlists/${encodeURIComponent(watchlist.id)}`,{method:'DELETE'});await loadWatchlists();notify('Watchlist deleted');}catch(error){notify(error.message);}});$('watchlistRows').addEventListener('click',async event=>{const remove=event.target.closest('button[data-remove]');if(remove){event.stopPropagation();const watchlist=activeWatchlist();try{await api(`/api/watchlists/${encodeURIComponent(watchlist.id)}/items/${encodeURIComponent(remove.dataset.remove)}`,{method:'DELETE'});await loadWatchlists(watchlist.id);notify(`${remove.dataset.remove} removed`);}catch(error){notify(error.message);}return;}const row=event.target.closest('tr[data-ticker]');if(row)openTicker(row.dataset.ticker);});$('runSelect').addEventListener('change',()=>Promise.all([loadCandidates(),loadMoonshots(),loadWatchlists()]).catch(error=>notify(error.message)));$('closeDialog').addEventListener('click',()=>$('tickerDialog').close());
