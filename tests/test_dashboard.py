@@ -4,6 +4,7 @@ from pathlib import Path
 import tempfile
 from threading import Thread
 import unittest
+from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
@@ -200,6 +201,25 @@ class DashboardTests(unittest.TestCase):
                 with self.assertRaises(HTTPError) as missing:
                     urlopen(base_url + "/assets/fonts/../index.html", timeout=3)
                 self.assertEqual(missing.exception.code, 404)
+                saved = self._request(
+                    base_url + "/api/notes/aaa", "POST",
+                    {"status": "researching", "tags": "cheap, Cheap", "note": "Read the 10-K."},
+                )
+                self.assertEqual(saved["ticker"], "AAA")
+                self.assertEqual(saved["entry"]["tags"], ["cheap"])
+                notes = self._request(base_url + "/api/notes")
+                self.assertEqual(notes["notes"]["AAA"]["note"], "Read the 10-K.")
+                self.assertIn("set_aside", notes["statuses"])
+                self.assertTrue((root / "company_notes.json").exists())
+                with self.assertRaises(HTTPError) as rejected:
+                    self._request(base_url + "/api/notes/AAA", "POST", {"status": "buy"})
+                self.assertEqual(rejected.exception.code, 400)
+                cleared = self._request(base_url + "/api/notes/AAA", "POST", {"note": ""})
+                self.assertIsNone(cleared["entry"])
+                sparks = self._request(
+                    base_url + f"/api/sparklines?run_id={run_id}&tickers=AAA,ZZZ"
+                )
+                self.assertEqual(sparks["series"], {})
                 self._request(
                     base_url + f"/api/watchlists/{created['id']}/items/AAA",
                     "DELETE",
@@ -211,6 +231,45 @@ class DashboardTests(unittest.TestCase):
                 server.shutdown()
                 server.server_close()
                 thread.join(timeout=2)
+
+    def test_sparklines_thin_the_series_and_skip_unverified_prices(self):
+        closes = [10 + index * 0.1 for index in range(251)]
+        points = [
+            {"date": f"2026-{1 + index // 28:02d}-{1 + index % 28:02d}", "close": close,
+             "open": close, "high": close, "low": close, "volume": 1000.0,
+             "dividend": 0.0, "split": 0.0}
+            for index, close in enumerate(closes)
+        ]
+        broken = [dict(point) for point in points]
+        for point in broken[125:]:
+            for field in ("open", "high", "low", "close"):
+                point[field] = point[field] / 10
+
+        def snapshot(_connection, run_id, ticker):
+            chosen = {"AAA": points, "BAD": broken}.get(ticker)
+            return None if chosen is None else {
+                "run_id": run_id, "ticker": ticker, "points": chosen,
+                "start_date": chosen[0]["date"], "end_date": chosen[-1]["date"],
+                "point_count": len(chosen), "source_mtime": None,
+            }
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            run_id = self._save(
+                root / "runs", "one", datetime(2026, 8, 1, tzinfo=timezone.utc),
+                [self._row("AAA", "OK", 80, "US")],
+            )
+            index_saved_run(root / "history.sqlite3", root / "runs", run_id)
+            store = DashboardStore(root / "history.sqlite3")
+            with patch("src.dashboard.load_price_snapshot", snapshot):
+                result = store.sparklines(run_id, ["aaa", "AAA", "BAD", "NONE", ""])
+            self.assertEqual(list(result["series"]), ["AAA"])
+            series = result["series"]["AAA"]
+            self.assertLessEqual(len(series["closes"]), 40)
+            self.assertEqual(series["closes"][-1], round(closes[-1], 4))
+            self.assertEqual(series["first"], closes[0])
+            self.assertEqual(series["high"], closes[-1])
+            self.assertEqual(store.sparklines(None, ["AAA"])["series"], {})
 
     @staticmethod
     def _request(url, method="GET", payload=None):

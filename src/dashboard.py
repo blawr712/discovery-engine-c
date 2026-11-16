@@ -25,6 +25,7 @@ from src.score_explainability import (
     percentile_descriptor,
     score_percentiles,
 )
+from src.company_notes import STATUSES as NOTE_STATUSES, CompanyNoteStore
 from src.config import BENCHMARKS
 from src.price_performance import build_price_performance
 from src.price_snapshots import load_price_snapshot
@@ -42,8 +43,12 @@ class DashboardStore:
         database_path: Path,
         watchlist_path: Path | None = None,
         moonshot_directory: Path | None = None,
+        notes_path: Path | None = None,
     ):
         self.database_path = Path(database_path)
+        self.note_store = CompanyNoteStore(
+            notes_path or self.database_path.with_name("company_notes.json")
+        )
         self.watchlist_store = WatchlistStore(
             watchlist_path or self.database_path.with_name("watchlists.json")
         )
@@ -736,6 +741,53 @@ class DashboardStore:
             "watchlists": enriched,
         }
 
+    def sparklines(
+        self, run_id: str | None, tickers: list[str], points: int = 40,
+    ) -> dict:
+        """Return a thinned one-year adjusted close series for up to 120 tickers.
+
+        A ticker with no snapshot, or with an unverified price discontinuity,
+        is left out rather than drawn with a misleading line.
+        """
+        wanted = [
+            ticker for ticker in dict.fromkeys(
+                str(item).strip().upper() for item in tickers
+            ) if ticker
+        ][:120]
+        series: dict[str, dict] = {}
+        if not run_id or not wanted:
+            return {"run_id": run_id, "series": series}
+        with closing(connect_history_read_only(self.database_path)) as connection:
+            for ticker in wanted:
+                performance = build_price_performance(
+                    load_price_snapshot(connection, run_id, ticker), None
+                )
+                if performance is None or performance["anomalies"]:
+                    continue
+                closes = [point["value"] for point in performance["series"]["price"]]
+                if len(closes) < 2:
+                    continue
+                step = max(1, -(-len(closes) // points))
+                series[ticker] = {
+                    # Thinned from the end so the latest close is always kept.
+                    "closes": [round(value, 4) for value in closes[::-1][::step][::-1]],
+                    "first": closes[0], "last": closes[-1],
+                    "low": min(closes), "high": max(closes),
+                    "start_date": performance["start_date"],
+                    "end_date": performance["end_date"],
+                }
+        return {"run_id": run_id, "series": series}
+
+    def company_notes(self) -> dict:
+        return {"notes": self.note_store.all(), "statuses": list(NOTE_STATUSES)}
+
+    def set_company_note(self, ticker: str, payload: dict) -> dict:
+        entry = self.note_store.set(
+            ticker, status=payload.get("status"), tags=payload.get("tags"),
+            note=payload.get("note"),
+        )
+        return {"ticker": str(ticker).strip().upper(), "entry": entry}
+
     def create_watchlist(self, name: str) -> dict:
         return self.watchlist_store.create(name)
 
@@ -848,6 +900,13 @@ def create_dashboard_server(
                     self._json(200, store.compare_candidates(
                         tickers, run_id=_one(query, "run_id")
                     ))
+                elif parsed.path == "/api/sparklines":
+                    self._json(200, store.sparklines(
+                        _one(query, "run_id"),
+                        (_one(query, "tickers") or "").split(","),
+                    ))
+                elif parsed.path == "/api/notes":
+                    self._json(200, store.company_notes())
                 elif parsed.path == "/api/watchlists":
                     self._json(200, store.watchlists(
                         run_id=_one(query, "run_id")
@@ -882,6 +941,8 @@ def create_dashboard_server(
                 parts = [part for part in path.split("/") if part]
                 if parts == ["api", "watchlists"]:
                     self._json(201, store.create_watchlist(payload.get("name")))
+                elif len(parts) == 3 and parts[:2] == ["api", "notes"]:
+                    self._json(200, store.set_company_note(parts[2], payload))
                 elif len(parts) == 4 and parts[:2] == ["api", "watchlists"] and parts[3] == "items":
                     self._json(201, store.add_to_watchlist(
                         parts[2], payload.get("ticker")
