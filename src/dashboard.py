@@ -254,7 +254,7 @@ class DashboardStore:
                 "available": False, "run_id": run_id, "total": 0, "rows": [],
                 "message": "No research queue is exported for this run. Rescore or rerun it.",
             }
-        limit = max(1, min(int(limit), 1000))
+        limit = max(1, min(int(limit), 10000))
         summary = document.get("summary", {})
         screen_available = "by_screen" in summary
         # A queue exported before the screen existed has no statuses to
@@ -778,6 +778,11 @@ def create_dashboard_server(
     store = DashboardStore(database_path, watchlist_path, moonshot_directory)
     store.overview()
     html = DASHBOARD_HTML.read_bytes()
+    # Fonts ship with the page so the dashboard never calls out to the network.
+    fonts = {
+        path.name: path.read_bytes()
+        for path in sorted((DASHBOARD_HTML.parent / "fonts").glob("*.woff2"))
+    }
 
     class DashboardHandler(BaseHTTPRequestHandler):
         def do_GET(self):  # noqa: N802 - required by BaseHTTPRequestHandler
@@ -786,6 +791,12 @@ def create_dashboard_server(
                 query = parse_qs(parsed.query)
                 if parsed.path in ("/", "/index.html"):
                     self._send(200, html, "text/html; charset=utf-8")
+                elif parsed.path.startswith("/assets/fonts/"):
+                    font = fonts.get(parsed.path.removeprefix("/assets/fonts/"))
+                    if font is None:
+                        self._json(404, {"error": "not_found"})
+                    else:
+                        self._send(200, font, "font/woff2")
                 elif parsed.path.startswith("/ai-review/"):
                     page = store.ai_review_report(unquote(parsed.path.removeprefix("/ai-review/")))
                     if page is None:

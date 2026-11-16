@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Discovery Engine · Research Terminal</title>
   <style>
+    @font-face { font-family:Inter; src:url(/assets/fonts/InterVariable.woff2) format('woff2'); font-weight:100 900; font-style:normal; font-display:swap; }
     :root { color-scheme:dark; --ink:#edf7f2; --muted:#849b91; --paper:#050a0e; --card:#0b1419; --raised:#111e24; --surface:#0e1a20; --line:#20343d; --green:#38d996; --lime:#9be15d; --blue:#55a7ff; --cyan:#47d7e8; --rust:#ff6f61; --gold:#f4bd50; }
     * { box-sizing:border-box; }
     body { margin:0; color:var(--ink); background:radial-gradient(circle at 75% -10%,#123146 0,transparent 34rem),var(--paper); font:14px/1.5 Inter,Segoe UI,sans-serif; font-variant-numeric:tabular-nums; }
@@ -14,10 +15,10 @@
     .brand-mark { display:grid; place-items:center; width:35px; height:35px; border-radius:10px; color:#02110b; background:linear-gradient(145deg,var(--green),var(--cyan)); font-weight:900; }
     .brand strong { display:block; letter-spacing:-.02em; } .brand span { color:var(--muted); font-size:10px; letter-spacing:.1em; text-transform:uppercase; }
     .nav-label { margin:12px 10px 7px; color:#587066; font-size:9px; font-weight:800; letter-spacing:.16em; text-transform:uppercase; }
-    .sidebar nav { display:grid; gap:5px; } .sidebar nav .nav-label { margin:14px 10px 4px; } .sidebar nav .nav-label:first-child { margin-top:0; }
+    .sidebar nav { display:grid; gap:5px; } .sidebar nav .nav-label { margin:14px 10px 4px; } 
     .sidebar nav a { display:flex; align-items:center; gap:10px; padding:10px 12px; border:1px solid transparent; border-radius:9px; color:var(--muted); text-decoration:none; font-weight:700; }
     .sidebar nav a:hover { color:var(--ink); border-color:var(--line); background:var(--raised); }
-    .nav-icon { color:var(--muted); width:18px; text-align:center; } .sidebar nav a.active .nav-icon { color:var(--ink); }
+    .nav-icon { width:17px; height:17px; flex:none; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
     .sidebar-foot { position:absolute; bottom:22px; left:24px; right:24px; color:var(--muted); font-size:10px; }
     .live-dot { display:inline-block; width:7px; height:7px; margin-right:6px; border-radius:50%; background:var(--green); box-shadow:0 0 12px var(--green); }
     .workspace { min-width:0; }
@@ -31,11 +32,11 @@
     .section-anchor { scroll-margin-top:70px; }
     .section-kicker { margin-bottom:15px; } .section-kicker h2 { margin-bottom:3px; }
     .metrics { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:14px; margin-bottom:26px; }
-    .metric,.panel { background:linear-gradient(145deg,#0e191f,#091216); border:1px solid var(--line); border-radius:13px; box-shadow:0 14px 38px #0006; }
+    .metric { background:var(--card); border:1px solid var(--line); border-radius:12px; }
     .metric { padding:18px; }
     .metric span { display:block; color:var(--muted); font-size:11px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; }
     .metric strong { display:block; margin-top:5px; font:700 27px Inter,Segoe UI,sans-serif; letter-spacing:-.04em; }
-    .panel { padding:20px; margin-bottom:26px; }
+    .panel { margin-bottom:24px; }
     .panel-head { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; margin-bottom:16px; }
     h2 { margin:0; font:700 22px Inter,Segoe UI,sans-serif; letter-spacing:-.025em; }
     h3 { margin:0 0 10px; font:700 16px Inter,Segoe UI,sans-serif; }
@@ -163,7 +164,7 @@
     table.sortable th[aria-sort] { color:var(--ink); } th[aria-sort=ascending]::after { content:' ▲'; } th[aria-sort=descending]::after { content:' ▼'; }
     table[data-pin="2"] :is(th,td):nth-child(-n+2),table[data-pin="3"] :is(th,td):nth-child(-n+3) { position:sticky; left:0; }
     table[data-pin] :is(th,td):nth-child(2) { left:var(--pin1,0px); } table[data-pin="3"] :is(th,td):nth-child(3) { left:var(--pin2,0px); }
-    table[data-pin="2"] td:nth-child(-n+2),table[data-pin="3"] td:nth-child(-n+3) { z-index:1; background:#0c171c; box-shadow:inset 0 -1px 0 var(--line); }
+    table[data-pin="2"] td:nth-child(-n+2),table[data-pin="3"] td:nth-child(-n+3) { z-index:1; background:var(--card); box-shadow:inset 0 -1px 0 var(--line); }
     table[data-pin="2"] th:nth-child(-n+2),table[data-pin="3"] th:nth-child(-n+3) { z-index:3; }
     table[data-pin="2"] tbody tr:hover td:nth-child(-n+2),table[data-pin="3"] tbody tr:hover td:nth-child(-n+3) { background:#11242a; }
     table[data-pin="2"] td:nth-child(2),table[data-pin="3"] td:nth-child(3) { max-width:250px; overflow:hidden; text-overflow:ellipsis; box-shadow:inset 0 -1px 0 var(--line),inset -1px 0 0 var(--line); }
@@ -186,27 +187,65 @@
     .qvalue { position:absolute; left:0; right:0; text-align:center; font-size:10px; line-height:12px; color:var(--ink); }
     .qname { position:absolute; left:0; right:0; bottom:0; text-align:center; font-size:10px; color:var(--muted); }
     details.numbers { margin-top:10px; } details.numbers summary { cursor:pointer; color:var(--muted); font-size:12px; font-weight:700; } details.numbers[open] summary { margin-bottom:8px; }
+    :focus-visible { outline:2px solid var(--blue); outline-offset:2px; }
+    .table-wrap.tall { border:1px solid var(--line); border-radius:12px; background:var(--card); }
+    .table-wrap.tall th { background:#0e1a20; } .table-wrap.tall th:first-child,.table-wrap.tall td:first-child { padding-left:16px; }
+    tr.skeleton { cursor:default; } tr.skeleton:hover { background:none; }
+    tr.skeleton i { display:block; width:70%; height:10px; border-radius:5px; background:linear-gradient(90deg,#16262d 25%,#22363f 50%,#16262d 75%); background-size:200% 100%; animation:shimmer 1.4s linear infinite; }
+    @keyframes shimmer { to { background-position:-200% 0; } } @media(prefers-reduced-motion:reduce) { tr.skeleton i { animation:none; } }
+    .stat-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; margin:14px 0 18px; }
+    .stat-row .market-stat { padding:13px 14px; background:var(--card); border-radius:12px; } .stat-row .market-stat strong { font-size:20px; letter-spacing:-.02em; }
+    .today-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+    .today-card { padding:16px 18px; border:1px solid var(--line); border-radius:12px; background:var(--card); } .today-card h3 { margin-bottom:8px; font-size:14px; }
+    .today-row { display:grid; grid-template-columns:88px minmax(0,1fr) auto; gap:12px; align-items:baseline; padding:8px 6px; margin:0 -6px; border-bottom:1px solid var(--line); border-radius:6px; font-size:13px; }
+    .today-row:last-child { border-bottom:0; } .today-row[data-ticker] { cursor:pointer; } .today-row[data-ticker]:hover { background:#11242a; }
+    .today-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#c6d8d0; } .today-row>span:last-child { font-size:12px; text-align:right; }
+    #todayDates .today-row { grid-template-columns:110px minmax(0,1fr) auto; }
+    .company-bar { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:14px; color:var(--muted); font-size:12px; } .company-bar .spacer { flex:1; }
+    .company-bar a { color:var(--ink); font-weight:700; text-decoration:none; } .company-bar a:hover { text-decoration:underline; }
+    .company-title { font-size:28px; letter-spacing:-.03em; } .company-chart { margin-bottom:6px; }
+    #company .terminal-tabs { position:static; background:none; }
+    @media(max-width:760px) { .stat-row { grid-template-columns:1fr 1fr; } .today-grid { grid-template-columns:1fr; } .today-row { grid-template-columns:70px minmax(0,1fr) auto; } }
   </style>
 </head>
 <body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="i-today" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-6h4v6"/></symbol><symbol id="i-queue" viewBox="0 0 24 24"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></symbol><symbol id="i-large-caps" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="1"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h2M13 15h2"/></symbol><symbol id="i-moonshots" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></symbol><symbol id="i-candidates" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></symbol><symbol id="i-watchlists" viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z"/></symbol><symbol id="i-compare" viewBox="0 0 24 24"><rect x="3" y="4" width="7" height="16" rx="1"/><rect x="14" y="4" width="7" height="16" rx="1"/></symbol><symbol id="i-market" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></symbol><symbol id="i-changes" viewBox="0 0 24 24"><path d="M7 20V4M3 8l4-4 4 4M17 4v16M13 16l4 4 4-4"/></symbol><symbol id="i-forward" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol><symbol id="i-evidence" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></symbol><symbol id="i-overview" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></symbol></defs></svg>
   <div class="app-shell">
-  <aside class="sidebar"><div class="brand"><div class="brand-mark">D</div><div><strong>Discovery</strong><span>Research terminal</span></div></div><nav>
+  <aside class="sidebar"><div class="brand"><div class="brand-mark"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17l5.5-6 3.5 3L20 6.5"/><path d="M15 6.5h5v5"/></svg></div><div><strong>Discovery</strong><span>Research terminal</span></div></div><nav>
+    <a href="#today"><svg class="nav-icon" aria-hidden="true"><use href="#i-today"/></svg><span>Today</span></a>
     <div class="nav-label">Research</div>
-    <a href="#queue"><span class="nav-icon">★</span><span>Research screen</span></a>
-    <a href="#large-caps"><span class="nav-icon">▲</span><span>Large caps</span></a>
-    <a href="#moonshots"><span class="nav-icon">☄</span><span>Moonshots</span></a>
-    <a href="#candidates"><span class="nav-icon">◎</span><span>Candidates</span></a>
-    <a href="#watchlists"><span class="nav-icon">☆</span><span>Watchlists</span></a>
-    <a href="#compare"><span class="nav-icon">⇄</span><span>Compare</span></a>
+    <a href="#queue"><svg class="nav-icon" aria-hidden="true"><use href="#i-queue"/></svg><span>Research screen</span></a>
+    <a href="#large-caps"><svg class="nav-icon" aria-hidden="true"><use href="#i-large-caps"/></svg><span>Large caps</span></a>
+    <a href="#moonshots"><svg class="nav-icon" aria-hidden="true"><use href="#i-moonshots"/></svg><span>Moonshots</span></a>
+    <a href="#candidates"><svg class="nav-icon" aria-hidden="true"><use href="#i-candidates"/></svg><span>Candidates</span></a>
+    <a href="#watchlists"><svg class="nav-icon" aria-hidden="true"><use href="#i-watchlists"/></svg><span>Watchlists</span></a>
+    <a href="#compare"><svg class="nav-icon" aria-hidden="true"><use href="#i-compare"/></svg><span>Compare</span></a>
     <div class="nav-label">Context and evidence</div>
-    <a href="#market"><span class="nav-icon">◐</span><span>Market</span></a>
-    <a href="#changes"><span class="nav-icon">↗</span><span>Changes</span></a>
-    <a href="#forward"><span class="nav-icon">◷</span><span>Forward tests</span></a>
-    <a href="#evidence"><span class="nav-icon">⚖</span><span>Evidence</span></a>
-    <a href="#overview"><span class="nav-icon">◆</span><span>Run index</span></a>
+    <a href="#market"><svg class="nav-icon" aria-hidden="true"><use href="#i-market"/></svg><span>Market</span></a>
+    <a href="#changes"><svg class="nav-icon" aria-hidden="true"><use href="#i-changes"/></svg><span>Changes</span></a>
+    <a href="#forward"><svg class="nav-icon" aria-hidden="true"><use href="#i-forward"/></svg><span>Forward tests</span></a>
+    <a href="#evidence"><svg class="nav-icon" aria-hidden="true"><use href="#i-evidence"/></svg><span>Evidence</span></a>
+    <a href="#overview"><svg class="nav-icon" aria-hidden="true"><use href="#i-overview"/></svg><span>Run index</span></a>
   </nav><div class="sidebar-foot"><span class="live-dot"></span>Local snapshot mode<br>History stays read-only</div></aside>
   <div class="workspace"><header class="topbar"><div><div class="eyebrow">V0.4 · Historical intelligence</div><h1>Research Terminal</h1></div><div class="run-control"><label for="runSelect">Analysis snapshot</label><select id="runSelect" aria-label="Run"></select></div></header>
   <main>
+    <section id="today" class="panel section-anchor">
+      <div class="panel-head"><div><h2>Today</h2><div class="subtle" id="todaySummary">Loading the latest run…</div></div></div>
+      <div id="todayStats" class="stat-row"></div>
+      <div class="today-grid">
+        <div class="today-card"><h3>Newly passing the screen</h3><div id="todayNew" class="today-list"></div></div>
+        <div class="today-card"><h3>No longer passing</h3><div id="todayGone" class="today-list"></div></div>
+        <div class="today-card"><h3>Watchlist moves</h3><div id="todayWatch" class="today-list"></div></div>
+        <div class="today-card"><h3>Upcoming results</h3><div id="todayDates" class="today-list"></div></div>
+      </div>
+      <div class="note">A name entering or leaving the screen between two monthly snapshots is a change in its data, not a signal on its own. Not a recommendation.</div>
+    </section>
+    <section id="company" class="panel section-anchor">
+      <div class="company-bar"><a id="companyBack" href="#queue">← Back</a><span class="spacer"></span><span id="companyPosition"></span><button id="companyPrev" class="small-button" title="Left arrow key">‹ Previous</button><button id="companyNext" class="small-button" title="Right arrow key">Next ›</button><button id="companyTrack" class="small-button">Track</button></div>
+      <h2 id="companyTitle" class="company-title"></h2><div id="companyMeta" class="subtle"></div>
+      <div id="companyStats" class="stat-row"></div>
+      <div id="companyBody"></div>
+    </section>
     <section id="overview" class="section-anchor"><div class="section-kicker"><h2>Market intelligence overview</h2><div class="subtle">Indexed research snapshots, candidate coverage, and historical change.</div></div><div class="metrics">
       <div class="metric"><span>Indexed runs</span><strong id="runCount">—</strong></div>
       <div class="metric"><span>Indexed results</span><strong id="resultCount">—</strong></div>
@@ -313,6 +352,8 @@
   <script>
     const $ = id => document.getElementById(id);
     const number = value => value == null ? '—' : Number(value).toLocaleString(undefined,{maximumFractionDigits:2});
+    // One rule for percentages and points: one decimal place. Scores and statistical tables keep two.
+    const one = value => Number(value).toLocaleString(undefined,{minimumFractionDigits:1,maximumFractionDigits:1});
     const date = value => value ? new Date(value).toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'}) : '—';
     const text = (tag,value,className='') => { const el=document.createElement(tag); el.textContent=value ?? '—'; if(className) el.className=className; return el; };
     async function api(path,options={}){ const response=await fetch(path,{...options,headers:options.body?{'Content-Type':'application/json',...(options.headers||{})}:options.headers}); const payload=await response.json(); if(!response.ok) throw new Error(payload.error||'Request failed'); return payload; }
@@ -341,13 +382,26 @@
       if(!current){table.dataset.sortCol=head.cellIndex;table.dataset.sortDir=first;}else if(current===first)table.dataset.sortDir=second;else{delete table.dataset.sortCol;delete table.dataset.sortDir;}
       refreshTable(table.tBodies[0].id);});
     const VIEWS=[...document.querySelectorAll('main > section')].map(section=>section.id);
-    function showView(){const wanted=location.hash.slice(1),id=VIEWS.includes(wanted)?wanted:'queue';
-      for(const section of document.querySelectorAll('main > section'))section.classList.toggle('active',section.id===id);
-      for(const link of document.querySelectorAll('.sidebar nav a')){const on=link.getAttribute('href')===`#${id}`;link.classList.toggle('active',on);if(on){link.setAttribute('aria-current','page');link.scrollIntoView({block:'nearest',inline:'nearest'});}else link.removeAttribute('aria-current');}
-      scrollTo(0,0);for(const table of $(id).querySelectorAll('table[data-pin]'))pinOffsets(table);}
-    addEventListener('hashchange',showView);addEventListener('resize',()=>{for(const table of document.querySelectorAll('main > section.active table[data-pin]'))pinOffsets(table);});showView();
+    // Views are addressed by the URL hash: #queue, #evidence, or #company/TICKER for one company's page.
+    let currentView=null,companyContext={view:'queue',tickers:[]},companyTicker=null;
+    function showView(){const [wanted,...rest]=location.hash.slice(1).split('/'),ticker=decodeURIComponent(rest.join('/')),id=VIEWS.includes(wanted)&&(wanted!=='company'||ticker)?wanted:'today',previous=currentView;
+      if(previous){const old=$(previous);old._scroll=scrollY;for(const wrap of old.querySelectorAll('.table-wrap'))wrap._top=wrap.scrollTop;}
+      currentView=id;for(const section of document.querySelectorAll('main > section'))section.classList.toggle('active',section.id===id);
+      const marked=id==='company'?companyContext.view:id;
+      for(const link of document.querySelectorAll('.sidebar nav a')){const on=link.getAttribute('href')===`#${marked}`;link.classList.toggle('active',on);if(on){link.setAttribute('aria-current','page');link.scrollIntoView({block:'nearest',inline:'nearest'});}else link.removeAttribute('aria-current');}
+      for(const wrap of $(id).querySelectorAll('.table-wrap'))if(wrap._top)wrap.scrollTop=wrap._top;
+      scrollTo(0,previous==='company'&&id!=='company'?$(id)._scroll||0:0);for(const table of $(id).querySelectorAll('table[data-pin]'))pinOffsets(table);
+      if(id==='company')ready.then(()=>renderCompany(ticker));}
+    // Opening a company remembers the list it came from, so Previous/Next and the arrow keys walk that list.
+    function openCompany(row){companyContext={view:row.closest('main > section').id,tickers:[...row.parentElement.children].map(item=>item.dataset.ticker).filter(Boolean)};location.hash=`#company/${encodeURIComponent(row.dataset.ticker)}`;}
+    function updateCompanyBar(ticker){companyTicker=ticker;const {view,tickers}=companyContext,index=tickers.indexOf(ticker),label=document.querySelector(`.sidebar nav a[href="#${view}"] span`);
+      $('companyBack').href=`#${view}`;$('companyBack').textContent=`← ${label?label.textContent:'Back'}`;$('companyPosition').textContent=index>=0?`${number(index+1)} of ${number(tickers.length)}`:'';$('companyPrev').disabled=index<=0;$('companyNext').disabled=index<0||index>=tickers.length-1;}
+    function stepCompany(delta){const {tickers}=companyContext,index=tickers.indexOf(companyTicker),next=index<0?null:tickers[index+delta];if(!next)return;history.replaceState(null,'',`#company/${encodeURIComponent(next)}`);renderCompany(next);}
+    addEventListener('hashchange',showView);addEventListener('resize',()=>{for(const table of document.querySelectorAll('main > section.active table[data-pin]'))pinOffsets(table);});
+    document.addEventListener('keydown',event=>{if(currentView!=='company'||event.ctrlKey||event.metaKey||event.altKey||event.target.closest?.('input,select,textarea')||document.querySelector('dialog[open]'))return;if(event.key==='ArrowLeft')stepCompany(-1);else if(event.key==='ArrowRight')stepCompany(1);else if(event.key==='Escape')location.hash=`#${companyContext.view}`;});
+    function skeleton(tbodyId,count=8){const body=$(tbodyId);if(body.rows.length)return;const columns=body.closest('table').tHead.rows[0].cells.length;for(let r=0;r<count;r++){const row=document.createElement('tr');row.className='skeleton';for(let c=0;c<columns;c++){const cell=document.createElement('td');cell.append(document.createElement('i'));row.append(cell);}body.append(row);}}
     const latest=()=>{let current=0;return{start:()=>++current,stale:ticket=>ticket!==current};};
-    const candidateLoads=latest(),moonshotLoads=latest(),queueLoads=latest();
+    const candidateLoads=latest(),moonshotLoads=latest(),queueLoads=latest(),companyLoads=latest(),todayLoads=latest();
     function liveSearch(inputId,reload){let timer;$(inputId).addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(reload,250);});$(inputId).addEventListener('keydown',event=>{if(event.key==='Enter'){clearTimeout(timer);reload();}});}
 
     async function loadOverview(){
@@ -367,7 +421,7 @@
       refreshTable('candidateRows');
     }
     const labelize=value=>String(value??'unavailable').replaceAll('_',' ').replace(/\b\w/g,letter=>letter.toUpperCase());
-    const percent=value=>value==null?'—':`${number(value)}%`;
+    const percent=value=>value==null?'—':`${one(value)}%`;
     function moonshotMetric(label,value){const card=document.createElement('div');card.className='moonshot-card';card.append(text('span',label),text('strong',value));return card;}
     function cohortLines(root,title,cohorts,limit=8){root.append(text('h3',title));const rows=Object.entries(cohorts??{}).sort((a,b)=>(b[1].selected??0)-(a[1].selected??0)).slice(0,limit);for(const [name,item] of rows){const line=document.createElement('div');line.className='gate';line.append(text('span',`${labelize(name)} · ${number(item.selected)}/${number(item.total)}`),text('span',percent(item.selection_rate_percent),'subtle'));root.append(line);}}
     function renderMoonshotCalibration(data){
@@ -480,7 +534,7 @@
       let data;try{data=await api('/api/evidence?'+new URLSearchParams({run_id:run}));}catch(error){return;}
       const horizon=((data.quantiles||{}).score_v3||{})['1Y'];if(!data.available||!horizon||!horizon.median_excess)return;
       const cov=data.coverage||{};caption.textContent=`Backtest, 1-year return over the benchmark by v3 quintile (${cov.first_period||'?'} to ${cov.last_period||'?'}, survivorship-inflated): median and share of names that beat it`;
-      horizon.median_excess.forEach((median,index)=>{const quintile=index+1,card=document.createElement('div');card.className='return-card'+(quintile>=3?' pass':'');card.append(text('span',`Q${quintile}${quintile>=3?' · passes':''}`),text('strong',`${median>=0?'+':''}${number(median)}%`,signClass(median)),text('div',`${number(horizon.win_rate_percent?.[index])}% beat`,'subtle'));strip.append(card);});}
+      horizon.median_excess.forEach((median,index)=>{const quintile=index+1,card=document.createElement('div');card.className='return-card'+(quintile>=3?' pass':'');card.append(text('span',`Q${quintile}${quintile>=3?' · passes':''}`),text('strong',pctText(median),signClass(median)),text('div',`${plainPct(horizon.win_rate_percent?.[index])} beat`,'subtle'));strip.append(card);});}
     const REVIEW_LABELS={clear:'Clear',caution:'Caution',avoid:'Avoid',not_reviewed:'Not reviewed'};
     function reviewChip(row,meta){const review=row.ai_review;if(!review)return '—';const verdict=review.verdict;const label=REVIEW_LABELS[verdict]||'Failed check';const css=`chip ${verdict?'review-'+verdict:''}`;
       const chip=meta&&meta.report_url?document.createElement('a'):document.createElement('span');chip.className=css;chip.textContent=label+(meta&&meta.dry_run?' · dry run':'');
@@ -511,8 +565,8 @@
     function evidenceTable(headers,rows){const wrap=document.createElement('div');wrap.className='table-wrap';const table=document.createElement('table');const thead=document.createElement('thead');const hr=document.createElement('tr');headers.forEach(h=>hr.append(text('th',h)));thead.append(hr);const tbody=document.createElement('tbody');for(const row of rows){const tr=document.createElement('tr');row.forEach(cell=>{const td=document.createElement('td');if(cell instanceof Node)td.append(cell);else td.textContent=cell??'—';tr.append(td);});tbody.append(tr);}headers.forEach((_,column)=>{if(!column)return;const cells=[...tbody.rows].map(row=>row.cells[column]).filter(Boolean),values=cells.map(cell=>cell.textContent.trim()).filter(value=>value&&value!=='—');if(values.length&&values.every(value=>NUMERIC.test(value))){hr.cells[column].classList.add('num');cells.forEach(cell=>cell.classList.add('num'));}});table.append(thead,tbody);wrap.append(table);return wrap;}
     function evidenceCard(title,subtitle){const card=document.createElement('div');card.className='evidence-card';card.append(text('h3',title));if(subtitle)card.append(text('div',subtitle,'subtle'));return card;}
     const REGIME_LABELS={uptrend:'Uptrend',downtrend:'Downtrend',correction:'Correction',bear:'Bear market'};
-    const pctText=value=>value==null?'—':`${value>0?'+':''}${number(value)}%`;
-    const plainPct=value=>value==null?'—':`${number(value)}%`;
+    const pctText=value=>value==null?'—':`${value>0?'+':''}${one(value)}%`;
+    const plainPct=value=>value==null?'—':`${one(value)}%`;
     const signClass=value=>value==null?'':value>0?'positive':value<0?'negative':'';
     function marketStat(label,value,note){const stat=document.createElement('div');stat.className='market-stat';stat.append(text('span',label),text('strong',value));if(note)stat.append(text('div',note,'subtle'));return stat;}
     function marketBlock(title,headers,rows){const block=document.createElement('div');block.append(text('h3',title),evidenceTable(headers,rows));return block;}
@@ -568,7 +622,7 @@
       if(data.horizons.length){for(const label of data.horizons){const o=data.summary[label]||{};stats.append(marketStat(`${label} top 25 vs SPY`,pctText(o.top_25_mean_excess),`median ${pctText(o.top_25_median_excess)} · SPY ${pctText(o.spy_return)} · winner share ${plainPct(o.top_25_winner_share)}`));}}
       else{const next=HORIZONS.find(label=>data.eligible_at?.[label]);stats.append(marketStat('First result',next?`${next} on ${date(data.eligible_at[next]+'T12:00:00')}`:'—','measured against SPY'),marketStat('6M result',data.eligible_at?.['6M']?date(data.eligible_at['6M']+'T12:00:00'):'—','the horizon the test is judged on'));}
       const body=$('largeCapRows');body.replaceChildren();
-      const pct=value=>value==null?'—':pctText(value*100);const pts=value=>value==null?'—':`${value>0?'+':''}${number(value*100)} pts`;
+      const pct=value=>value==null?'—':pctText(value*100);const pts=value=>value==null?'—':`${value>0?'+':''}${one(value*100)} pts`;
       for(const row of data.rows){const tr=document.createElement('tr');tr.dataset.ticker=row.ticker;
         const inputs=row.inputs_present===row.inputs_total?text('span',`${row.inputs_present}/${row.inputs_total}`):chip(row.inputs_present<=1&&row.momentum!=null?'momentum only':`${row.inputs_present}/${row.inputs_total}`,'gate');
         const v3=row.v3_excluded?chip('excluded','excluded'):text('span',number(row.score_v3));
@@ -609,21 +663,67 @@
     function insidersSection(i){const wrap=document.createElement('div');wrap.append(text('div',`Status: ${i.status||'not requested'}${i.data_through?` · data through ${date(i.data_through)}`:''}${i.days_since_last_purchase!=null?` · last purchase ${number(i.days_since_last_purchase)} days before the run`:''}`,'badge'),text('div',i.note,'note'));wrap.append(kvSection('Last 180 days of filings',i.short_window,''),kvSection('Last 365 days of filings',i.long_window,''));return wrap;}
     function terminalPanel(){const panel=document.createElement('section');panel.className='terminal-panel';panel.hidden=true;return panel;}
     function activateTerminalTab(tabs,panels,name){for(const button of tabs.children)button.classList.toggle('active',button.dataset.panel===name);for(const [key,panel] of Object.entries(panels))panel.hidden=key!==name;}
-    async function openTicker(ticker){try{const params=new URLSearchParams({run_id:$('runSelect').value}),data=await api('/api/candidate/'+encodeURIComponent(ticker)+'?'+params),candidate=data.candidate,history=data.history,body=$('dialogBody');$('dialogTitle').textContent=`${ticker} · ${candidate.company_name??'Unknown company'}`;$('dialogMeta').textContent=`${candidate.status} · ${candidate.sector??'Unknown sector'} · ${candidate.country??'Unknown country'} · Snapshot ${data.run_id}`;body.replaceChildren();
-      const tabs=document.createElement('div');tabs.className='terminal-tabs';const panels={overview:terminalPanel(),chart:terminalPanel(),v3:terminalPanel(),fundamentals:terminalPanel(),insiders:terminalPanel(),score:terminalPanel(),history:terminalPanel()};for(const [label,name] of [['Overview','overview'],['Chart','chart'],['Score v3','v3'],['Fundamentals','fundamentals'],['Insiders','insiders'],['Official score','score'],['History','history']]){const button=text('button',label);button.dataset.panel=name;button.addEventListener('click',()=>activateTerminalTab(tabs,panels,name));tabs.append(button);}body.append(tabs);
+    async function renderCompany(ticker){const ticket=companyLoads.start();updateCompanyBar(ticker);$('companyTitle').textContent=ticker;$('companyMeta').textContent='Loading…';$('companyStats').replaceChildren();$('companyBody').replaceChildren();try{const params=new URLSearchParams({run_id:$('runSelect').value}),data=await api('/api/candidate/'+encodeURIComponent(ticker)+'?'+params),candidate=data.candidate,history=data.history,body=$('companyBody');if(companyLoads.stale(ticket))return;$('companyTitle').textContent=`${ticker} · ${candidate.company_name??'Unknown company'}`;$('companyMeta').textContent=`${candidate.status} · ${candidate.sector??'Unknown sector'} · ${candidate.country??'Unknown country'} · Snapshot ${data.run_id}`;body.replaceChildren();
+      const tabs=document.createElement('div');tabs.className='terminal-tabs';const panels={overview:terminalPanel(),v3:terminalPanel(),fundamentals:terminalPanel(),insiders:terminalPanel(),score:terminalPanel(),history:terminalPanel()};for(const [label,name] of [['Overview','overview'],['Score v3','v3'],['Fundamentals','fundamentals'],['Insiders','insiders'],['Official score','score'],['History','history']]){const button=text('button',label);button.dataset.panel=name;button.addEventListener('click',()=>activateTerminalTab(tabs,panels,name));tabs.append(button);}const chartPanel=document.createElement('section');chartPanel.className='company-chart';body.append(chartPanel,tabs);
       panels.overview.append(text('div',candidate.status_explanation,'subtle'),storySection(candidate));const scores=document.createElement('div');scores.className='score-grid';scores.append(scoreCard('Discovery score',candidate.scores.discovery),scoreCard('Fundamental score',candidate.scores.fundamental),scoreCard('Technical confidence',candidate.confidence.technical),scoreCard('Fundamental confidence',candidate.confidence.fundamental));panels.overview.append(scores,text('div',candidate.interpretation_warning,'interpretation'));if(data.model_ranks)panels.overview.insertBefore(rankStrip(data.model_ranks),panels.overview.firstChild);const shadow=data.shadow_models||[];const v3=shadow.find(m=>m.model==='score_v3'),v2=shadow.find(m=>m.model==='score_v2');if(v3)panels.v3.append(shadowSection(v3));if(v2)panels.v3.append(shadowSection(v2));if(!shadow.length)panels.v3.append(text('div','This snapshot predates the shadow models. Rescore the run to add them.','warning'));if(data.fundamentals)panels.fundamentals.append(fundamentalsSection(data.fundamentals));if(data.insiders)panels.insiders.append(insidersSection(data.insiders));
-      if(data.price_performance)panels.chart.append(performanceSection(data.price_performance));else panels.chart.append(text('div','No provenance-compatible price snapshot is indexed for this run. Re-index the run to attach eligible cached prices.','warning'));
+      if(data.price_performance)chartPanel.append(performanceSection(data.price_performance));else chartPanel.append(text('div','No provenance-compatible price snapshot is indexed for this run. Re-index the run to attach eligible cached prices.','warning'));
       const factorIntro=document.createElement('div');factorIntro.className='market-summary';for(const [label,value] of [['Technical points',`${number(candidate.score_story.technical_points)} / ${number(candidate.score_story.technical_max_points)}`],['Run median',number(candidate.score_story.discovery_median)],['Vs median',candidate.score_story.score_vs_median==null?'—':`${candidate.score_story.score_vs_median>=0?'+':''}${number(candidate.score_story.score_vs_median)}`],['Candidate pool',number(candidate.score_story.successful_candidate_count)],['Data gaps',number(candidate.score_story.data_gaps.length)]]){const stat=document.createElement('div');stat.className='market-stat';stat.append(text('span',label),text('strong',value));factorIntro.append(stat);}const factors=document.createElement('div');factors.className='factor-columns';factors.append(factorList('Technical factors',candidate.technical_factors),factorList('Fundamental factors',candidate.fundamental_factors));panels.score.append(factorIntro,factors,text('div','Factor points show contribution to the configured score. Unused points are not a loss forecast; they identify where a candidate aligns less strongly with this research screen.','interpretation'));
-      panels.history.append(text('h3','Indexed score timeline'),text('div',`Best rank ${history.best_rank??'—'} · Worst rank ${history.worst_rank??'—'} · ${history.status_transition_count} status transitions`,'subtle'));const timeline=document.createElement('div');timeline.className='timeline';for(const point of history.timeline){timeline.append(text('div',date(point.completed_at),'subtle'));const detail=document.createElement('div');detail.className='timeline-point';detail.append(text('strong',`${point.status} · Rank ${point.rank??'—'}`),text('div',`Score ${number(point.discovery_score)} · Fundamental confidence ${number(point.fundamental_confidence)}% · ${point.fundamental_data_quality??'unknown quality'}`,'subtle'));timeline.append(detail);}panels.history.append(timeline);body.append(...Object.values(panels));activateTerminalTab(tabs,panels,'overview');$('tickerDialog').showModal();
-      }catch(error){notify(error.message);}}
+      panels.history.append(text('h3','Indexed score timeline'),text('div',`Best rank ${history.best_rank??'—'} · Worst rank ${history.worst_rank??'—'} · ${history.status_transition_count} status transitions`,'subtle'));const timeline=document.createElement('div');timeline.className='timeline';for(const point of history.timeline){timeline.append(text('div',date(point.completed_at),'subtle'));const detail=document.createElement('div');detail.className='timeline-point';detail.append(text('strong',`${point.status} · Rank ${point.rank??'—'}`),text('div',`Score ${number(point.discovery_score)} · Fundamental confidence ${number(point.fundamental_confidence)}% · ${point.fundamental_data_quality??'unknown quality'}`,'subtle'));timeline.append(detail);}panels.history.append(timeline);body.append(...Object.values(panels));activateTerminalTab(tabs,panels,'overview');companyStats(ticker,data,ticket);
+      }catch(error){if(companyLoads.stale(ticket))return;$('companyMeta').textContent=`${error.message} for the selected snapshot.`;}}
+    // Header tiles for the company page. Market cap and dollar volume come from the research queue, which is fetched separately.
+    async function companyStats(ticker,data,ticket){const stats=$('companyStats'),perf=data.price_performance,ranks=data.model_ranks||{},tiles=[];
+      const tile=(label,value,note,tone)=>{const stat=marketStat(label,value,note);if(tone)stat.querySelector('strong').className=tone;return stat;};
+      if(perf){const summary=perf.summary,year=perf.period_returns?.['1Y'];
+        tiles.push(tile('Last close',`${number(summary.latest_close)} ${perf.currency??''}`,`${pctText(summary.daily_change)} on ${date(summary.latest_date+'T12:00:00')}${year?` · ${pctText(year.ticker_return)} over 1 year`:''}`));}
+      if(ranks.screen_status)tiles.push(tile('Research screen',SCREEN_LABELS[ranks.screen_status]||labelize(ranks.screen_status),ranks.v3_quintile?`v3 quintile Q${ranks.v3_quintile} · v3 rank #${number(ranks.score_v3_rank)}`:ranks.bank_earnings_yield_percentile!=null?`bank earnings yield p${Math.round(ranks.bank_earnings_yield_percentile)}`:'no v3 quintile',ranks.screen_status.startsWith('passes')?'positive':''));
+      stats.replaceChildren(...tiles);$('companyTrack').dataset.watch=ticker;
+      try{const queue=await api('/api/research-queue?'+new URLSearchParams({run_id:data.run_id,screen:'',sort:'queue',search:ticker,limit:'50'})),row=(queue.rows||[]).find(item=>item.ticker===ticker);if(!row||companyLoads.stale(ticket))return;
+        const currency=perf?.currency?` ${perf.currency}`:'';
+        if(row.market_cap!=null)stats.insertBefore(tile('Market cap',`${compact(row.market_cap)}${currency}`,row.industry||row.sector||''),stats.children[1]||null);
+        if(row.average_dollar_volume_30d!=null)stats.append(tile('30-day volume',`${compact(row.average_dollar_volume_30d)}${currency}`,'traded per day, on average'));
+      }catch(error){/* the header still shows price and screen status */}}
+    // Today: what changed between the selected run and the one before it.
+    const day=value=>value?date(String(value).length===10?`${value}T12:00:00`:value):'—';
+    function todayRow(lead,middle,detail,tone,ticker){const row=document.createElement('div');row.className='today-row';if(ticker)row.dataset.ticker=ticker;row.append(text('strong',lead),text('span',middle??'','today-name'),text('span',detail,tone||'subtle'));return row;}
+    function todayList(id,rows,empty,limit=10){const root=$(id);root.replaceChildren(...rows.slice(0,limit));if(!rows.length)root.append(text('div',empty,'subtle'));else if(rows.length>limit)root.append(text('div',`and ${number(rows.length-limit)} more`,'subtle'));}
+    async function loadToday(){const ticket=todayLoads.start(),run=$('runSelect').value,runs=[...$('runSelect').options],index=runs.findIndex(option=>option.value===run),prior=runs[index+1]?.value,label=option=>option?option.textContent.split(' · ')[0]:'';
+      const queue=(id,screen)=>api('/api/research-queue?'+new URLSearchParams({run_id:id,screen,sort:'queue',limit:'10000'})),forRun=new URLSearchParams({run_id:run});
+      const [now,before,market,watch,forward,caps,moon]=(await Promise.allSettled([queue(run,''),prior?queue(prior,'passing'):null,api('/api/market?'+forRun),api('/api/watchlists?'+forRun),api('/api/forward-tests'),api('/api/large-caps?'+forRun),api('/api/moonshot?'+new URLSearchParams({run_id:run,limit:'1'}))])).map(result=>result.status==='fulfilled'?result.value:null);
+      if(todayLoads.stale(ticket))return;
+      const passes=row=>String(row.screen_status||'').startsWith('passes'),passing=(now?.rows||[]).filter(passes),comparable=Boolean(now?.screen_available&&before?.available&&before.screen_available);
+      let added=[],dropped=[];
+      if(comparable){const was=new Set(before.rows.map(row=>row.ticker)),current=new Map(now.rows.map(row=>[row.ticker,row]));added=passing.filter(row=>!was.has(row.ticker)).sort((a,b)=>(b.score_v3??-1)-(a.score_v3??-1));dropped=before.rows.filter(row=>!passes(current.get(row.ticker)||{})).map(row=>({...row,now:current.get(row.ticker)}));}
+      $('todaySummary').textContent=`Run of ${label(runs[index])}${comparable?` compared with the run of ${label(runs[index+1])}`:''} · click a name for its page`;
+      const events=[];
+      for(const test of forward?.tests||[])if(test.next_result)events.push([test.next_result.date,`${test.title} · ${test.next_result.horizon}`]);
+      if(caps?.available)for(const horizon of HORIZONS)if(caps.eligible_at?.[horizon]&&!caps.horizons.includes(horizon))events.push([caps.eligible_at[horizon],`Large-cap top 25 · ${horizon} against SPY`]);
+      if(moon?.forward_baseline?.available)for(const horizon of byHorizon(Object.keys(moon.forward_baseline.horizons||{}))){const item=moon.forward_baseline.horizons[horizon];if(item.status==='pending')events.push([String(item.eligible_at).slice(0,10),`Moonshot baseline · ${horizon}`]);}
+      events.sort((a,b)=>a[0].localeCompare(b[0]));
+      const items=[...new Map((watch?.watchlists||[]).flatMap(list=>list.items).map(item=>[item.ticker,item])).values()],moved=items.filter(item=>item.rank_change||(item.previous_status&&item.current_status!==item.previous_status));
+      const stats=[marketStat('Passing the screen',now?.screen_available?number(passing.length):'—',comparable?`${number(added.length)} new · ${number(dropped.length)} dropped`:now?.screen_available?'no earlier run with screen statuses':'this snapshot has no screen statuses')];
+      if(market?.available){const regime=market.regime||{},below=item=>item?.drawdown_from_high_percent==null?'':`${one(item.drawdown_from_high_percent)}% below its high`;stats.push(marketStat('S&P 500',REGIME_LABELS[regime.us]||'—',below(market.markets.us)),marketStat('U.S. small caps',REGIME_LABELS[regime.us_small]||'—',below(market.markets.us_small)));}
+      stats.push(marketStat('Next result',events.length?day(events[0][0]):'—',events.length?events[0][1]:'no pending results'),marketStat('Watchlists',`${number(items.length)} name${items.length===1?'':'s'}`,`${number(moved.length)} moved since the prior run`));
+      $('todayStats').replaceChildren(...stats);
+      const none=comparable?'None.':'Needs two runs with screen statuses.';
+      todayList('todayNew',added.map(row=>todayRow(row.ticker,row.company_name,[quintileText(row),row.sector].filter(Boolean).join(' · '),'',row.ticker)),none);
+      todayList('todayGone',dropped.map(row=>todayRow(row.ticker,row.company_name,row.now?SCREEN_LABELS[row.now.screen_status]||labelize(row.now.screen_status):'not in this run','',row.now?row.ticker:'')),none);
+      todayList('todayWatch',(moved.length?moved:items).map(item=>todayRow(item.ticker,item.company_name,item.rank_change?`${item.current_status??'Not present'} · rank ${item.rank_change>0?'+':''}${number(item.rank_change)}`:item.current_status??'Not present',item.rank_change>0?'positive':item.rank_change<0?'negative':'',item.current_status?item.ticker:'')),'No watchlist names yet. Track a company from any table.');
+      todayList('todayDates',events.map(([when,what])=>todayRow(day(when),what,when<new Date().toISOString().slice(0,10)?'due':'','')),'No pending results.',8);}
     const reloadCandidates=()=>loadCandidates().catch(error=>notify(error.message)),reloadMoonshots=()=>loadMoonshots().catch(error=>notify(error.message)),reloadQueue=()=>loadQueue().catch(error=>notify(error.message));
     liveSearch('searchFilter',reloadCandidates);for(const id of ['statusFilter','countryFilter'])$(id).addEventListener('change',reloadCandidates);
     liveSearch('moonshotSearch',reloadMoonshots);for(const id of ['moonshotClass','moonshotCountry','moonshotSize'])$(id).addEventListener('change',reloadMoonshots);$('moonshotRows').addEventListener('click',event=>{const row=event.target.closest('tr[data-ticker]');if(row)openMoonshot(row.dataset.ticker);});
-    liveSearch('queueSearch',reloadQueue);for(const id of ['queueScreen','queueCountry','queueSector'])$(id).addEventListener('change',reloadQueue);$('queueMetrics').addEventListener('click',event=>{const card=event.target.closest('[data-screen]');if(!card)return;$('queueScreen').value=card.dataset.screen;reloadQueue();});$('queueRows').addEventListener('click',event=>{const track=event.target.closest('button[data-watch]');if(track){addToWatchlist(track.dataset.watch).catch(error=>notify(error.message));return;}const row=event.target.closest('tr[data-ticker]');if(row)openTicker(row.dataset.ticker);});$('runSelect').addEventListener('change',()=>Promise.all([loadMarket(),loadQueue(),loadEvidence(),loadLargeCaps()]).catch(error=>notify(error.message)));
+    liveSearch('queueSearch',reloadQueue);for(const id of ['queueScreen','queueCountry','queueSector'])$(id).addEventListener('change',reloadQueue);$('queueMetrics').addEventListener('click',event=>{const card=event.target.closest('[data-screen]');if(!card)return;$('queueScreen').value=card.dataset.screen;reloadQueue();});$('queueRows').addEventListener('click',event=>{const track=event.target.closest('button[data-watch]');if(track){addToWatchlist(track.dataset.watch).catch(error=>notify(error.message));return;}const row=event.target.closest('tr[data-ticker]');if(row)openCompany(row);});$('runSelect').addEventListener('change',()=>Promise.all([loadMarket(),loadQueue(),loadEvidence(),loadLargeCaps()]).catch(error=>notify(error.message)));
     $('compareButton').addEventListener('click',loadComparison);$('compareTickers').addEventListener('keydown',event=>{if(event.key==='Enter')loadComparison();});
-    $('candidateRows').addEventListener('click',event=>{const track=event.target.closest('button[data-watch]');if(track){addToWatchlist(track.dataset.watch).catch(error=>notify(error.message));return;}const row=event.target.closest('tr[data-ticker]');if(row)openTicker(row.dataset.ticker);});
-    $('watchlistSelect').addEventListener('change',renderWatchlist);$('createWatchlist').addEventListener('click',()=>createWatchlist($('watchlistName').value).catch(error=>notify(error.message)));$('watchlistName').addEventListener('keydown',event=>{if(event.key==='Enter')$('createWatchlist').click();});$('addWatchTicker').addEventListener('click',()=>addToWatchlist($('watchTicker').value).catch(error=>notify(error.message)));$('watchTicker').addEventListener('keydown',event=>{if(event.key==='Enter')$('addWatchTicker').click();});$('deleteWatchlist').addEventListener('click',async()=>{const watchlist=activeWatchlist();if(!watchlist||!confirm(`Delete ${watchlist.name}?`))return;try{await api(`/api/watchlists/${encodeURIComponent(watchlist.id)}`,{method:'DELETE'});await loadWatchlists();notify('Watchlist deleted');}catch(error){notify(error.message);}});$('watchlistRows').addEventListener('click',async event=>{const remove=event.target.closest('button[data-remove]');if(remove){event.stopPropagation();const watchlist=activeWatchlist();try{await api(`/api/watchlists/${encodeURIComponent(watchlist.id)}/items/${encodeURIComponent(remove.dataset.remove)}`,{method:'DELETE'});await loadWatchlists(watchlist.id);notify(`${remove.dataset.remove} removed`);}catch(error){notify(error.message);}return;}const row=event.target.closest('tr[data-ticker]');if(row)openTicker(row.dataset.ticker);});$('runSelect').addEventListener('change',()=>Promise.all([loadCandidates(),loadMoonshots(),loadWatchlists()]).catch(error=>notify(error.message)));$('closeDialog').addEventListener('click',()=>$('tickerDialog').close());
-    Promise.all([loadOverview()]).then(()=>Promise.all([loadCandidates(),loadMoonshots(),loadWatchlists()])).catch(error=>notify(error.message)); loadWeekly().catch(error=>notify(error.message)); Promise.all([loadOverview()]).then(()=>Promise.all([loadMarket(),loadQueue(),loadEvidence(),loadLargeCaps()])).catch(error=>notify(error.message)); loadForward().catch(error=>notify(error.message));
+    $('candidateRows').addEventListener('click',event=>{const track=event.target.closest('button[data-watch]');if(track){addToWatchlist(track.dataset.watch).catch(error=>notify(error.message));return;}const row=event.target.closest('tr[data-ticker]');if(row)openCompany(row);});
+    $('watchlistSelect').addEventListener('change',renderWatchlist);$('createWatchlist').addEventListener('click',()=>createWatchlist($('watchlistName').value).catch(error=>notify(error.message)));$('watchlistName').addEventListener('keydown',event=>{if(event.key==='Enter')$('createWatchlist').click();});$('addWatchTicker').addEventListener('click',()=>addToWatchlist($('watchTicker').value).catch(error=>notify(error.message)));$('watchTicker').addEventListener('keydown',event=>{if(event.key==='Enter')$('addWatchTicker').click();});$('deleteWatchlist').addEventListener('click',async()=>{const watchlist=activeWatchlist();if(!watchlist||!confirm(`Delete ${watchlist.name}?`))return;try{await api(`/api/watchlists/${encodeURIComponent(watchlist.id)}`,{method:'DELETE'});await loadWatchlists();notify('Watchlist deleted');}catch(error){notify(error.message);}});$('watchlistRows').addEventListener('click',async event=>{const remove=event.target.closest('button[data-remove]');if(remove){event.stopPropagation();const watchlist=activeWatchlist();try{await api(`/api/watchlists/${encodeURIComponent(watchlist.id)}/items/${encodeURIComponent(remove.dataset.remove)}`,{method:'DELETE'});await loadWatchlists(watchlist.id);notify(`${remove.dataset.remove} removed`);}catch(error){notify(error.message);}return;}const row=event.target.closest('tr[data-ticker]');if(row)openCompany(row);});$('runSelect').addEventListener('change',()=>Promise.all([loadCandidates(),loadMoonshots(),loadWatchlists()]).catch(error=>notify(error.message)));$('closeDialog').addEventListener('click',()=>$('tickerDialog').close());
+    $('largeCapRows').addEventListener('click',event=>{const row=event.target.closest('tr[data-ticker]');if(row)openCompany(row);});
+    for(const id of ['todayNew','todayGone','todayWatch'])$(id).addEventListener('click',event=>{const row=event.target.closest('[data-ticker]');if(row)openCompany(row);});
+    $('companyPrev').addEventListener('click',()=>stepCompany(-1));$('companyNext').addEventListener('click',()=>stepCompany(1));$('companyTrack').addEventListener('click',()=>addToWatchlist(companyTicker).catch(error=>notify(error.message)));
+    $('runSelect').addEventListener('change',()=>{loadToday().catch(error=>notify(error.message));if(currentView==='company')renderCompany(companyTicker);});
+    for(const id of ['queueRows','candidateRows','moonshotRows','largeCapRows'])skeleton(id);
+    const ready=loadOverview();
+    ready.then(()=>Promise.all([loadToday(),loadQueue(),loadMarket(),loadCandidates(),loadMoonshots(),loadWatchlists(),loadEvidence(),loadLargeCaps()])).catch(error=>notify(error.message));
+    loadWeekly().catch(error=>notify(error.message));loadForward().catch(error=>notify(error.message));showView();
   </script>
 </body>
 </html>

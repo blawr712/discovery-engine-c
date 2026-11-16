@@ -4,6 +4,7 @@ from pathlib import Path
 import tempfile
 from threading import Thread
 import unittest
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from src.dashboard import DASHBOARD_HTML, DashboardStore, create_dashboard_server
@@ -88,6 +89,7 @@ class DashboardTests(unittest.TestCase):
         self.assertIn("Risk of ruin", html)
         self.assertIn("Forward baseline", html)
         self.assertNotIn("https://", html)
+        self.assertIn("/assets/fonts/InterVariable.woff2", html)
 
     def test_moonshot_http_endpoint_uses_explicit_artifact_directory(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -192,6 +194,12 @@ class DashboardTests(unittest.TestCase):
                 self.assertEqual(
                     payload["watchlists"][0]["items"][0]["ticker"], "AAA"
                 )
+                with urlopen(base_url + "/assets/fonts/InterVariable.woff2", timeout=3) as font:
+                    self.assertEqual(font.headers["Content-Type"], "font/woff2")
+                    self.assertEqual(font.read(4), b"wOF2")
+                with self.assertRaises(HTTPError) as missing:
+                    urlopen(base_url + "/assets/fonts/../index.html", timeout=3)
+                self.assertEqual(missing.exception.code, 404)
                 self._request(
                     base_url + f"/api/watchlists/{created['id']}/items/AAA",
                     "DELETE",

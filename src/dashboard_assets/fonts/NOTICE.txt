@@ -1,0 +1,3 @@
+InterVariable.woff2 is the Inter typeface, version 4, by The Inter Project Authors
+(github.com/rsms/inter), copied unmodified from that repository's docs/font-files folder.
+It is licensed under the SIL Open Font License, Version 1.1 (openfontlicense.org).
