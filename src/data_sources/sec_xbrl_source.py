@@ -34,8 +34,9 @@ COMPANY_FACTS_URL = "https://data.sec.gov/api/xbrl/companyfacts/CIK{cik}.json"
 # sec-facts-6 adds facts read from filings company facts skipped (2026-10-29).
 # sec-facts-7 reads capital spending as a total and three slices after the AI
 # review found free cash flow equal to operating cash flow at 5 of 40 names
-# (2026-11-18).
-EXTRACT_VERSION = "sec-facts-7"
+# (2026-11-18). sec-facts-8 adds us-gaap ProfitLoss, plain Cash, other loans
+# payable and debt-instrument carrying amounts, also from that review.
+EXTRACT_VERSION = "sec-facts-8"
 
 # Ordered aliases per concept: the first taxonomy tag with usable data wins
 # for each period, but every alias is retained so coverage can be measured.
@@ -67,7 +68,9 @@ CONCEPTS: dict[str, dict] = {
     },
     "net_income": {
         "units": MONEY_UNITS, "kind": "duration",
-        "tags": ["us-gaap:NetIncomeLoss", "ifrs-full:ProfitLoss"],
+        # ProfitLoss includes minority interests; it is used only for periods
+        # with no NetIncomeLoss (UTMD and JYNT, Nov 2026).
+        "tags": ["us-gaap:NetIncomeLoss", "us-gaap:ProfitLoss", "ifrs-full:ProfitLoss"],
     },
     "operating_cash_flow": {
         "units": MONEY_UNITS,
@@ -126,6 +129,8 @@ CONCEPTS: dict[str, dict] = {
             "us-gaap:CashAndCashEquivalentsAtCarryingValue",
             "us-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents",
             "ifrs-full:CashAndCashEquivalents",
+            # Filers with no cash equivalents report plain cash (CCLD, Nov 2026).
+            "us-gaap:Cash",
         ],
     },
     # Debt is reported under many tags that cover different slices, so it is
@@ -148,7 +153,13 @@ CONCEPTS: dict[str, dict] = {
         "units": MONEY_UNITS,
         "kind": "instant",
         "combine": "max",
-        "tags": ["us-gaap:LongTermDebt", "ifrs-full:Borrowings"],
+        # DebtInstrumentCarryingAmount, reported without dimensions, is the
+        # carrying amount of every debt instrument (TRTX, Nov 2026: $4.2B).
+        "tags": [
+            "us-gaap:LongTermDebt",
+            "ifrs-full:Borrowings",
+            "us-gaap:DebtInstrumentCarryingAmount",
+        ],
     },
     # Noncurrent debt as one figure.
     "long_term_debt": {
@@ -187,6 +198,7 @@ CONCEPTS: dict[str, dict] = {
             "us-gaap:SeniorLongTermNotes",
             "us-gaap:SecuredLongTermDebt",
             "us-gaap:UnsecuredLongTermDebt",
+            "us-gaap:OtherLoansPayableLongTerm",
             "ifrs-full:LongtermBorrowings",
             "ifrs-full:NoncurrentDebtInstrumentsIssued",
             "ifrs-full:NoncurrentPortionOfNoncurrentNotesAndDebenturesIssued",
@@ -208,6 +220,7 @@ CONCEPTS: dict[str, dict] = {
             "us-gaap:LoansPayableCurrent",
             "us-gaap:OtherLongTermDebtCurrent",
             "us-gaap:SecuredDebtCurrent",
+            "us-gaap:OtherLoansPayableCurrent",
             "us-gaap:CommercialPaper",
             "ifrs-full:ShorttermBorrowings",
             "ifrs-full:CurrentPortionOfLongtermBorrowings",
@@ -236,6 +249,8 @@ CONCEPTS: dict[str, dict] = {
             "us-gaap:UnsecuredDebt",
             "us-gaap:OtherLongTermDebt",
             "us-gaap:OtherBorrowings",
+            # CCLD, Nov 2026: $37.3M of loans under this tag alone.
+            "us-gaap:OtherLoansPayable",
         ],
     },
     "stockholders_equity": {

@@ -179,6 +179,69 @@ class SourceTests(unittest.TestCase):
         self.assertEqual(signals["pit_debt_coverage"], "components")
         self.assertEqual(signals["pit_net_cash"], 900.0 - 875.0)
 
+    def test_tags_from_the_november_review_reach_the_signals(self):
+        # CCLD (plain Cash, OtherLoansPayable), TRTX (DebtInstrumentCarryingAmount
+        # above LongTermDebt) and UTMD (ProfitLoss with no NetIncomeLoss).
+        from datetime import date
+        from src.fundamentals_pit import FundamentalHistory
+
+        balance = {"end": "2025-06-30", "filed": "2025-08-01", "form": "10-Q"}
+        quarters = [
+            ("2024-07-01", "2024-09-30", "2024-11-01"),
+            ("2024-10-01", "2024-12-31", "2025-02-15"),
+            ("2025-01-01", "2025-03-31", "2025-05-01"),
+            ("2025-04-01", "2025-06-30", "2025-08-01"),
+        ]
+
+        def payload(extra):
+            raw = _payload()
+            del raw["facts"]["us-gaap"]["CashAndCashEquivalentsAtCarryingValue"]
+            raw["facts"]["us-gaap"].update(extra)
+            return FundamentalHistory(compact_company_facts(raw, "TEST")).signals_as_of(
+                date(2025, 9, 1),
+            )
+
+        ccld = payload({
+            "Cash": {"units": {"USD": [{**balance, "val": 4.6}]}},
+            "OtherLoansPayable": {"units": {"USD": [{**balance, "val": 37.3}]}},
+        })
+        self.assertEqual(ccld["pit_cash"], 4.6)
+        self.assertEqual(ccld["pit_total_debt"], 37.3)
+        self.assertAlmostEqual(ccld["pit_net_cash"], -32.7)
+
+        ccld_split = payload({
+            "Cash": {"units": {"USD": [{**balance, "val": 4.6}]}},
+            "OtherLoansPayableCurrent": {"units": {"USD": [{**balance, "val": 10.6}]}},
+            "OtherLoansPayableLongTerm": {"units": {"USD": [{**balance, "val": 26.7}]}},
+        })
+        self.assertAlmostEqual(ccld_split["pit_total_debt"], 37.3)
+
+        trtx = payload({
+            "CashAndCashEquivalentsAtCarryingValue": {"units": {"USD": [{**balance, "val": 70}]}},
+            "LongTermDebt": {"units": {"USD": [{**balance, "val": 3382}]}},
+            "DebtInstrumentCarryingAmount": {"units": {"USD": [{**balance, "val": 4198}]}},
+        })
+        self.assertEqual(trtx["pit_total_debt"], 4198.0)
+
+        utmd = payload({"ProfitLoss": {"units": {"USD": [
+            {"start": start, "end": end, "filed": filed, "form": "10-Q", "val": 2.5}
+            for start, end, filed in quarters
+        ]}}})
+        self.assertEqual(utmd["pit_net_income_ttm"], 10.0)
+
+        # NetIncomeLoss still wins when both are reported.
+        both = payload({
+            "ProfitLoss": {"units": {"USD": [
+                {"start": start, "end": end, "filed": filed, "form": "10-Q", "val": 3}
+                for start, end, filed in quarters
+            ]}},
+            "NetIncomeLoss": {"units": {"USD": [
+                {"start": start, "end": end, "filed": filed, "form": "10-Q", "val": 2}
+                for start, end, filed in quarters
+            ]}},
+        })
+        self.assertEqual(both["pit_net_income_ttm"], 8.0)
+
     def test_unmapped_ticker_raises_lookup_error(self):
         self.assertIsNone(self.source.cik_for("NOPE"))
         with self.assertRaises(LookupError):

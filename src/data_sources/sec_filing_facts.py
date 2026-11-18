@@ -38,7 +38,8 @@ FILING_INDEX_URL = "https://www.sec.gov/Archives/edgar/data/{cik}/{folder}/index
 FILING_FILE_URL = "https://www.sec.gov/Archives/edgar/data/{cik}/{folder}/{name}"
 # Bumped when the parsed shape or the concepts read change.
 # filing-facts-2 reads the capital-spending total and slices (2026-11-18).
-FILING_FACTS_VERSION = "filing-facts-2"
+# filing-facts-3 reads the net income, cash and debt tags added in sec-facts-8.
+FILING_FACTS_VERSION = "filing-facts-3"
 # Original reports only: amendments are often a cover page and Part III.
 SUPPLEMENT_FORMS = frozenset({"10-K", "10-Q", "20-F", "40-F", "6-K"})
 # The cover-page share count is the one fact that does come through from
