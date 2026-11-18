@@ -487,6 +487,100 @@ class SignalTests(unittest.TestCase):
         self.assertEqual(signals["pit_report_age_days"], 152.0)
 
 
+QUARTERS_2025 = [
+    ("2025-01-01", "2025-03-31", "2025-05-01"),
+    ("2025-04-01", "2025-06-30", "2025-08-01"),
+    ("2025-07-01", "2025-09-30", "2025-11-01"),
+    ("2025-10-01", "2025-12-31", "2026-02-15"),
+]
+
+
+def _capex_signals(capex_facts):
+    """Signals for the test filer with its capital spending replaced.
+
+    ``capex_facts`` maps a capex concept to (tag, quarterly value); each is
+    reported for the four 2025 quarters. Operating cash flow is 60 a year.
+    """
+    extract = _extract()
+    del extract["facts"]["capital_expenditure"]
+    for concept, (tag, value) in capex_facts.items():
+        extract["facts"][concept] = [
+            {**_fact(*dates, value), "tag": tag} for dates in QUARTERS_2025
+        ]
+    return FundamentalHistory(extract).signals_as_of(date(2026, 3, 1), price=2.0)
+
+
+class CapitalExpenditureTests(unittest.TestCase):
+    """Cases from the Nov 2026 AI review, where free cash flow equalled
+    operating cash flow at GTE, KRO, INFU, HCAT and KMDA."""
+
+    def test_unknown_capex_leaves_free_cash_flow_unknown(self):
+        signals = _capex_signals({})
+        self.assertEqual(signals["pit_operating_cash_flow_ttm"], 60.0)
+        self.assertAlmostEqual(signals["pit_ocf_margin_ttm"], 60 / 640, places=6)
+        self.assertAlmostEqual(signals["pit_cash_conversion"], 1.5, places=6)
+        for name in (
+            "pit_free_cash_flow_ttm", "pit_fcf_margin_ttm", "pit_fcf_yield",
+            "pit_free_cash_flow_prior_ttm", "pit_fcf_margin_2y", "pit_fcf_margin_low",
+            "pit_fcf_yield_2y", "pit_fcf_yield_low",
+        ):
+            self.assertIsNone(signals[name], name)
+
+    def test_capex_for_other_periods_is_not_zero(self):
+        # KRO: capital spending last tagged in the prior fiscal year.
+        extract = _extract()
+        extract["facts"]["capital_expenditure"] = [
+            _fact("2024-01-01", "2024-12-31", "2025-02-15", 40),
+        ]
+        signals = FundamentalHistory(extract).signals_as_of(date(2026, 3, 1), price=2.0)
+        self.assertEqual(signals["pit_operating_cash_flow_ttm"], 60.0)
+        self.assertIsNone(signals["pit_free_cash_flow_ttm"])
+
+    def test_oil_and_gas_spending_counts(self):
+        # GTE reports only oil and gas property spending.
+        signals = _capex_signals({
+            "capex_resource": ("us-gaap:PaymentsToAcquireOilAndGasPropertyAndEquipment", 10),
+        })
+        self.assertEqual(signals["pit_free_cash_flow_ttm"], 20.0)
+        self.assertAlmostEqual(signals["pit_fcf_yield"], 20 / 2200, places=6)
+
+    def test_slices_add_up(self):
+        signals = _capex_signals({
+            "capital_expenditure": ("us-gaap:PaymentsToAcquirePropertyPlantAndEquipment", 2),
+            "capex_software": ("us-gaap:PaymentsToDevelopSoftware", 3),
+        })
+        self.assertEqual(signals["pit_free_cash_flow_ttm"], 40.0)
+
+    def test_larger_of_total_and_slices(self):
+        # KMDA-style IFRS total covering plant, equipment and intangibles.
+        larger_total = _capex_signals({
+            "capital_expenditure": ("us-gaap:PaymentsToAcquirePropertyPlantAndEquipment", 2),
+            "capex_total": ("us-gaap:PaymentsToAcquireProductiveAssets", 6),
+        })
+        self.assertEqual(larger_total["pit_free_cash_flow_ttm"], 36.0)
+        larger_slices = _capex_signals({
+            "capital_expenditure": ("us-gaap:PaymentsToAcquirePropertyPlantAndEquipment", 2),
+            "capex_resource": ("us-gaap:PaymentsToAcquireOilAndGasProperty", 5),
+            "capex_total": ("us-gaap:PaymentsToAcquireProductiveAssets", 6),
+        })
+        self.assertEqual(larger_slices["pit_free_cash_flow_ttm"], 32.0)
+
+    def test_prior_year_without_capex_falls_back_to_one_year(self):
+        extract = _extract()
+        extract["facts"]["operating_cash_flow"] = [
+            _fact(start, end, filed, 10) for start, end, filed in (
+                ("2024-01-01", "2024-03-31", "2024-05-01"),
+                ("2024-04-01", "2024-06-30", "2024-08-01"),
+                ("2024-07-01", "2024-09-30", "2024-11-01"),
+                ("2024-10-01", "2024-12-31", "2025-02-15"),
+            )
+        ] + extract["facts"]["operating_cash_flow"]
+        signals = FundamentalHistory(extract).signals_as_of(date(2026, 3, 1), price=2.0)
+        self.assertEqual(signals["pit_free_cash_flow_ttm"], 40.0)
+        self.assertIsNone(signals["pit_free_cash_flow_prior_ttm"])
+        self.assertAlmostEqual(signals["pit_fcf_yield_2y"], 40 / 2200, places=6)
+
+
 class MarketCapReconciliationTests(unittest.TestCase):
     """The filing's share count and the traded price must agree on units.
 

@@ -32,7 +32,10 @@ COMPANY_FACTS_URL = "https://data.sec.gov/api/xbrl/companyfacts/CIK{cik}.json"
 # sec-facts-5 reads debt from every common tag, not two short alias lists,
 # after the AI review found debt missing at 14 of 45 names (2026-10-29).
 # sec-facts-6 adds facts read from filings company facts skipped (2026-10-29).
-EXTRACT_VERSION = "sec-facts-6"
+# sec-facts-7 reads capital spending as a total and three slices after the AI
+# review found free cash flow equal to operating cash flow at 5 of 40 names
+# (2026-11-18).
+EXTRACT_VERSION = "sec-facts-7"
 
 # Ordered aliases per concept: the first taxonomy tag with usable data wins
 # for each period, but every alias is retained so coverage can be measured.
@@ -74,13 +77,46 @@ CONCEPTS: dict[str, dict] = {
             "ifrs-full:CashFlowsFromUsedInOperatingActivities",
         ],
     },
+    # Capital spending is reported under tags that cover different slices, so
+    # it is kept as several concepts and combined in
+    # fundamentals_pit.capital_expenditure_ttm: the filer's own total, or
+    # plant and equipment plus resource and software spending.
+    # Plant and equipment.
     "capital_expenditure": {
         "units": MONEY_UNITS,
         "kind": "duration",
         "tags": [
             "us-gaap:PaymentsToAcquirePropertyPlantAndEquipment",
-            "us-gaap:PaymentsToAcquireProductiveAssets",
             "ifrs-full:PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities",
+        ],
+    },
+    # The filer's own total of plant, equipment and intangibles.
+    "capex_total": {
+        "units": MONEY_UNITS,
+        "kind": "duration",
+        "tags": [
+            "us-gaap:PaymentsToAcquireProductiveAssets",
+            "ifrs-full:PurchaseOfPropertyPlantAndEquipmentIntangibleAssetsOtherThanGoodwillInvestmentPropertyAndOtherNoncurrentAssets",
+        ],
+    },
+    # Oil, gas and mining properties, which producers report instead of
+    # plant and equipment (GTE, Nov 2026).
+    "capex_resource": {
+        "units": MONEY_UNITS,
+        "kind": "duration",
+        "tags": [
+            "us-gaap:PaymentsToAcquireOilAndGasPropertyAndEquipment",
+            "us-gaap:PaymentsToAcquireOilAndGasProperty",
+            "us-gaap:PaymentsToAcquireMiningAssets",
+        ],
+    },
+    # Capitalised and purchased software.
+    "capex_software": {
+        "units": MONEY_UNITS,
+        "kind": "duration",
+        "tags": [
+            "us-gaap:PaymentsToDevelopSoftware",
+            "us-gaap:PaymentsForSoftware",
         ],
     },
     "cash": {

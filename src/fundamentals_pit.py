@@ -61,13 +61,15 @@ DEFAULT_CONFIG = {
     "market_cap_reconciliation_tolerance": 2.0,
 }
 
+# Capital-spending concepts, combined by FundamentalHistory.capital_expenditure_ttm.
+CAPEX_CONCEPTS = ("capital_expenditure", "capex_total", "capex_resource", "capex_software")
 DURATION_CONCEPTS = (
     "revenue",
     "gross_profit",
     "operating_income",
     "net_income",
     "operating_cash_flow",
-    "capital_expenditure",
+    *CAPEX_CONCEPTS,
 )
 # Debt concepts, combined into one figure by FundamentalHistory.total_debt.
 DEBT_CONCEPTS = (
@@ -591,19 +593,24 @@ class FundamentalHistory:
         if ocf is not None and (as_of - ocf[0][-1]).days <= maximum_age:
             ocf_ttm = ocf[1]
             signals["pit_operating_cash_flow_ttm"] = ocf_ttm
-            capex = self._aligned_ttm("capital_expenditure", as_of, ocf[0])
-            free_cash_flow = ocf_ttm - (capex if capex is not None else 0.0)
+            # Unknown capital spending leaves free cash flow unknown: counting
+            # it as zero made free cash flow equal operating cash flow at a
+            # quarter of the names v3 scored (Nov 2026).
+            capex = self.capital_expenditure_ttm(as_of, ocf[0])
+            free_cash_flow = ocf_ttm - capex if capex is not None else None
             signals["pit_free_cash_flow_ttm"] = free_cash_flow
             revenue_ttm = signals["pit_revenue_ttm"]
             if revenue is not None and revenue[0] == ocf[0] and revenue_ttm and revenue_ttm > 0:
                 signals["pit_ocf_margin_ttm"] = ocf_ttm / revenue_ttm
-                signals["pit_fcf_margin_ttm"] = free_cash_flow / revenue_ttm
+                if free_cash_flow is not None:
+                    signals["pit_fcf_margin_ttm"] = free_cash_flow / revenue_ttm
             if (
                 net_income is not None and net_income[0] == ocf[0]
                 and net_income[1] > 0
             ):
                 signals["pit_cash_conversion"] = ocf_ttm / net_income[1]
-            self._two_year_fcf(signals, as_of, ocf[0], free_cash_flow)
+            if free_cash_flow is not None:
+                self._two_year_fcf(signals, as_of, ocf[0], free_cash_flow)
 
         cash = self.instant_as_of("cash", as_of)
         if cash is not None and (as_of - cash.end).days <= maximum_age:
@@ -688,9 +695,9 @@ class FundamentalHistory:
         prior_ocf = self.ttm("operating_cash_flow", as_of, offset=4)
         prior_fcf = prior_revenue = None
         if prior_ocf is not None and 330 <= (ends[-1] - prior_ocf[0][-1]).days <= 400:
-            prior_capex = self.ttm("capital_expenditure", as_of, offset=4)
-            capex = prior_capex[1] if prior_capex is not None and prior_capex[0] == prior_ocf[0] else 0.0
-            prior_fcf = prior_ocf[1] - capex
+            capex = self.capital_expenditure_ttm(as_of, prior_ocf[0], offset=4)
+            if capex is not None:
+                prior_fcf = prior_ocf[1] - capex
             prior_sales = self.ttm("revenue", as_of, offset=4)
             if prior_sales is not None and prior_sales[0] == prior_ocf[0]:
                 prior_revenue = prior_sales[1]
@@ -747,8 +754,36 @@ class FundamentalHistory:
             return supplied, "reported_shares_unreconciled"
         return derived, "reported_shares"
 
-    def _aligned_ttm(self, concept: str, as_of: date, ends: tuple[date, ...]) -> float | None:
-        result = self.ttm(concept, as_of)
+    def capital_expenditure_ttm(
+        self, as_of: date, ends: tuple[date, ...], offset: int = 0,
+    ) -> float | None:
+        """Trailing capital spending over the periods ``ends``, or None.
+
+        Two readings are compared and the larger is used: the filer's own
+        total, and plant and equipment plus oil, gas and mining properties
+        plus software, each counted when reported for exactly those periods.
+        None means no capital spending is known for the window -- a filer
+        using a company-specific tag, which company facts leave out (KRO,
+        2026), or a slice reported for other periods only. It is never zero.
+        """
+        def part(concept: str) -> float | None:
+            return self._aligned_ttm(concept, as_of, ends, offset)
+
+        readings = [
+            part("capex_total"),
+            _total(
+                part("capital_expenditure"),
+                part("capex_resource"),
+                part("capex_software"),
+            ),
+        ]
+        known = [reading for reading in readings if reading is not None]
+        return max(known) if known else None
+
+    def _aligned_ttm(
+        self, concept: str, as_of: date, ends: tuple[date, ...], offset: int = 0,
+    ) -> float | None:
+        result = self.ttm(concept, as_of, offset=offset)
         if result is None or result[0] != ends:
             return None
         return result[1]
