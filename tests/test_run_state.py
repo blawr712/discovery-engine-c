@@ -460,3 +460,33 @@ class ResumeAgeAndCycleTests(unittest.TestCase):
         self.assertNotEqual(plain, october)
         self.assertNotEqual(october, november)
         self.assertEqual(october, build_run_fingerprint(universe, {}, {}, cycle="2026-10"))
+
+
+class CopySavedRunTests(unittest.TestCase):
+    """A rescored copy must leave the original run exactly as it was."""
+
+    def test_copy_keeps_results_and_date_and_drops_original_exports(self):
+        from src.run_state import copy_saved_run, load_saved_manifest
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            done = datetime(2026, 11, 16, 23, tzinfo=timezone.utc)
+            state = RunState.start_or_resume(root, "fp", 1, clock=lambda: done)
+            row = {"ticker": "AAA", "status": "OK"}
+            state.record_result(0, row)
+            state.complete([row], "report.csv")
+            original = load_saved_manifest(root, state.run_id)
+
+            copy_saved_run(root, state.run_id, "copy-1")
+            manifest, results = load_saved_run(root, "copy-1")
+
+            self.assertEqual(results, [row])
+            self.assertEqual(manifest["run_id"], "copy-1")
+            self.assertEqual(manifest["copied_from_run_id"], state.run_id)
+            self.assertEqual(manifest["completed_at"], original["completed_at"])
+            self.assertNotIn("report_path", manifest)
+            self.assertEqual(load_saved_manifest(root, state.run_id), original)
+            with self.assertRaises(FileExistsError):
+                copy_saved_run(root, state.run_id, "copy-1")
+            with self.assertRaises(ValueError):
+                copy_saved_run(root, state.run_id, state.run_id)

@@ -12,6 +12,7 @@ import tempfile
 from typing import Callable
 from uuid import uuid4
 import re
+import shutil
 
 
 RUN_ID_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
@@ -530,6 +531,32 @@ def record_ai_reviews(
     manifest_path = Path(root_directory) / run_id / "manifest.json"
     _atomic_write_json(manifest_path, manifest)
     return str(manifest_path)
+
+
+def copy_saved_run(root_directory: Path, run_id: str, new_run_id: str) -> Path:
+    """Copy a completed run under a new ID so it can be rescored on its own.
+
+    The copy keeps the original's completion time, which is the date it is
+    scored as of. Frozen cohorts and exports are named by run ID, so nothing
+    frozen for the original is touched by anything done to the copy.
+    """
+    manifest = load_saved_manifest(root_directory, run_id)
+    new_run_id = str(new_run_id).strip()
+    if not RUN_ID_PATTERN.fullmatch(new_run_id) or new_run_id == str(run_id).strip():
+        raise ValueError("The copy needs a new, valid run ID.")
+    source = Path(root_directory) / str(run_id).strip()
+    target = Path(root_directory) / new_run_id
+    if target.exists():
+        raise FileExistsError(f"Run {new_run_id} already exists.")
+    shutil.copytree(source / "checkpoints", target / "checkpoints")
+    copied = {
+        key: value for key, value in manifest.items()
+        if not key.endswith("_artifacts") and not key.endswith("_path")
+    }
+    copied["run_id"] = new_run_id
+    copied["copied_from_run_id"] = str(run_id).strip()
+    _atomic_write_json(target / "manifest.json", copied)
+    return target
 
 
 def record_rescore(

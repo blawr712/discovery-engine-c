@@ -74,6 +74,19 @@ Discovery Scores, statuses, and ranks are asserted unchanged, and the manifest
 records the rescore. This is how weight changes reach existing runs without a
 new two-hour collection.
 
+To see what a fix would have changed in a run whose cohorts are already
+frozen, rescore a copy instead:
+
+```powershell
+python main.py --rescore-run RUN_ID --rescore-into RUN_ID-rescored --refresh-fundamentals
+python main.py --index-run RUN_ID-rescored
+```
+
+The copy keeps the original's completion date, so it is scored as of the same
+day, and gets its own exports. Cohorts, AI reviews and the scorecard are keyed
+to the original run ID and are never touched. The dashboard lists the copy as
+its own snapshot.
+
 Every run now also writes a **research queue**, `research_queue_RUN_ID.csv`
 (top N) and `.json` (complete), that orders research attention by the best
 validated basis available for each company: Score v3 first, Score v2 for

@@ -56,7 +56,11 @@ asserted unchanged. Weight changes therefore never require a new provider
 run. `--refresh-fundamentals` recomputes signals a run already has, so a fix
 to how a signal is derived costs no provider calls either; rows whose source
 no longer resolves are cleared rather than kept, because a value that cannot
-be reproduced from a cached source cannot be checked.
+be reproduced from a cached source cannot be checked. `--rescore-into
+NEW_RUN_ID` copies the run's checkpoints under a new ID first
+(`copy_saved_run`, which drops the original's export paths and records
+`copied_from_run_id`) and rescores the copy, so a frozen run can be compared
+with its corrected self.
 
 Research Engine: Generate explainable research summaries. Packet selection
 follows the research queue (`src/research_ranking.py`), which orders

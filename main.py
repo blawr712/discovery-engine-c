@@ -65,6 +65,7 @@ from src.run_state import (
     COMPLETED_RUN_STATUSES,
     RunState,
     build_run_fingerprint,
+    copy_saved_run,
     load_saved_run,
     load_saved_manifest,
     record_recalibration,
@@ -268,9 +269,15 @@ def main(arguments=None):
         )
         return
     if args.rescore_run:
-        rescore_saved_run(
-            args.rescore_run, refresh_fundamentals=args.refresh_fundamentals,
-        )
+        run_id = args.rescore_run
+        if args.rescore_into:
+            try:
+                copy_saved_run(RUN_DIR, run_id, args.rescore_into)
+            except (FileNotFoundError, FileExistsError, OSError, ValueError) as error:
+                raise SystemExit(f"Unable to copy run: {error}") from error
+            print(f"Copied run {run_id} to {args.rescore_into}; rescoring the copy")
+            run_id = args.rescore_into
+        rescore_saved_run(run_id, refresh_fundamentals=args.refresh_fundamentals)
         return
     if args.index_run:
         index_history_run(args.index_run)

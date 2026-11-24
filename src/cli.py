@@ -241,6 +241,11 @@ def parse_args(arguments: Sequence[str] | None = None) -> argparse.Namespace:
         help="use the existing universe files instead of rebuilding them during --monthly",
     )
     parser.add_argument(
+        "--rescore-into",
+        metavar="NEW_RUN_ID",
+        help="with --rescore-run, rescore a copy saved under this run ID and leave the original untouched",
+    )
+    parser.add_argument(
         "--refresh-fundamentals",
         action="store_true",
         help="recompute cached point-in-time fundamentals during --rescore-run",
@@ -349,6 +354,8 @@ def parse_args(arguments: Sequence[str] | None = None) -> argparse.Namespace:
         parser.error("--rehearsal requires --monthly")
     if args.skip_universe and not args.monthly:
         parser.error("--skip-universe requires --monthly")
+    if args.rescore_into and args.rescore_run is None:
+        parser.error("--rescore-into requires --rescore-run")
     if args.refresh_fundamentals and args.rescore_run is None:
         parser.error("--refresh-fundamentals requires --rescore-run")
     if args.backtest_limit is not None and args.backtest_run is None:

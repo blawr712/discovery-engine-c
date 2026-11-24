@@ -481,6 +481,11 @@
   immutable forward-horizon status views
 - Added dashboard calibration gates, scenario overlap, and country, size-tier,
   and sector selection-rate diagnostics without provider or AI calls
+- Added `--rescore-into NEW_RUN_ID` to `--rescore-run`, which rescores a copy
+  of a run and leaves the original and everything frozen from it untouched
+- Large-cap cohort names now get a year of price snapshots from the cohort's
+  two-year cache, at freeze and on `--index-run`, so the dashboard draws their
+  price lines
 
 ## v0.3.0 Intelligence — 2026-08-09
 
