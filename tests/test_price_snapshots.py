@@ -8,7 +8,7 @@ import sqlite3
 import tempfile
 import unittest
 
-from src.history import connect_history_read_only, index_saved_run
+from src.history import connect_history_read_only, index_cohort_prices, index_saved_run
 from src.price_snapshots import load_price_snapshot
 from src.run_state import RunState
 
@@ -82,6 +82,46 @@ class PriceSnapshotTests(unittest.TestCase):
 
             self.assertEqual(result["price_snapshots"]["indexed"], 0)
             self.assertEqual(result["price_snapshots"]["skipped_newer_than_run"], 1)
+
+    def test_cohort_snapshots_cut_a_longer_cache_and_keep_run_snapshots(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            runs, cache = root / "runs", root / "cache"
+            database = root / "history.sqlite3"
+            completed = datetime(2026, 8, 8, 12, tzinfo=timezone.utc)
+            state = RunState.start_or_resume(runs, "fingerprint", 1, clock=lambda: completed)
+            row = {"ticker": "AAA", "status": "OK", "country": "US"}
+            state.record_result(0, row)
+            state.complete([row], "report.csv")
+            self._cache(cache, "AAA", completed.timestamp() - 60)
+            index_saved_run(database, runs, state.run_id, price_cache_directory=cache, benchmarks={})
+            # A two-year cache refreshed after the cohort froze: points before
+            # the year and after the cohort date are both dropped.
+            days = ["2025-07-01", "2025-08-20", "2026-01-15", "2026-08-07", "2026-09-30"]
+            long_path = cache / "prices" / (
+                hashlib.sha256("BIG|2y".encode()).hexdigest() + ".json"
+            )
+            long_path.write_text(json.dumps({"data": [
+                {"Date": f"{day}T00:00:00.000", "Close": 50 + index}
+                for index, day in enumerate(days)
+            ]}), encoding="utf-8")
+
+            counts = index_cohort_prices(
+                database, state.run_id, {"BIG": "US", "AAA": "US", "GONE": "US"},
+                cache, "2026-08-07", "2y", "large_cap",
+            )
+            with closing(connect_history_read_only(database)) as connection:
+                big = load_price_snapshot(connection, state.run_id, "BIG")
+                kept = load_price_snapshot(connection, state.run_id, "AAA")
+
+            self.assertEqual(counts, {
+                "indexed": 1, "already_present": 0, "skipped_missing": 2, "read_errors": 0,
+            })
+            self.assertEqual(big["role"], "large_cap")
+            self.assertEqual([p["date"] for p in big["points"]], days[1:4])
+            self.assertEqual(kept["role"], "equity")
+            with self.assertRaises(ValueError):
+                index_cohort_prices(database, "not-indexed", {}, cache, "2026-08-07", "2y", "large_cap")
 
     @staticmethod
     def _cache(cache, ticker, mtime):

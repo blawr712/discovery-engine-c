@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 import hashlib
 import json
 import math
@@ -79,6 +79,73 @@ def index_cached_price_snapshots(
     }
 
 
+def index_cohort_price_snapshots(
+    connection: sqlite3.Connection,
+    run_id: str,
+    tickers: dict[str, str | None],
+    cache_directory: Path,
+    through: str,
+    period: str,
+    role: str,
+    window_days: int = 365,
+) -> dict:
+    """Store one year of prices, ending on ``through``, for a cohort's names.
+
+    For names the run itself never priced, such as the large caps the live
+    screen filters for size. Their cache holds a longer period and may have
+    been refreshed since the cohort froze, so the points are cut to the year
+    ending on the cohort's date. A snapshot the run's own index already holds
+    is never replaced.
+    """
+    end = date.fromisoformat(str(through)[:10])
+    start = (end - timedelta(days=window_days)).isoformat()
+    end_text = end.isoformat()
+    indexed = already_present = skipped_missing = read_errors = 0
+    for ticker, country in sorted(tickers.items()):
+        path = _cache_path(cache_directory, ticker, period)
+        if not path.is_file():
+            skipped_missing += 1
+            continue
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+            points = [
+                point for point in _clean_points(payload.get("data"))
+                if start < point["date"] <= end_text
+            ]
+        except (OSError, json.JSONDecodeError, TypeError, ValueError):
+            read_errors += 1
+            continue
+        if len(points) < 2:
+            read_errors += 1
+            continue
+        source_mtime = datetime.fromtimestamp(path.stat().st_mtime, timezone.utc)
+        compressed = zlib.compress(
+            json.dumps(points, separators=(",", ":")).encode("utf-8"), level=9
+        )
+        cursor = connection.execute(
+            """INSERT INTO price_snapshots (
+                run_id, ticker, role, country, captured_at, source_mtime,
+                point_count, start_date, end_date, points_zlib
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(run_id, ticker) DO NOTHING""",
+            (
+                run_id, ticker, role, country,
+                datetime.now(timezone.utc).isoformat(), source_mtime.isoformat(),
+                len(points), points[0]["date"], points[-1]["date"], compressed,
+            ),
+        )
+        if cursor.rowcount:
+            indexed += 1
+        else:
+            already_present += 1
+    return {
+        "indexed": indexed,
+        "already_present": already_present,
+        "skipped_missing": skipped_missing,
+        "read_errors": read_errors,
+    }
+
+
 def load_price_snapshot(
     connection: sqlite3.Connection, run_id: str, ticker: str
 ) -> dict | None:
@@ -103,8 +170,8 @@ def load_price_snapshot(
     }
 
 
-def _cache_path(cache_directory: Path, ticker: str) -> Path:
-    digest = hashlib.sha256(f"{ticker}|1y".encode("utf-8")).hexdigest()
+def _cache_path(cache_directory: Path, ticker: str, period: str = "1y") -> Path:
+    digest = hashlib.sha256(f"{ticker}|{period}".encode("utf-8")).hexdigest()
     return Path(cache_directory) / "prices" / f"{digest}.json"
 
 

@@ -114,7 +114,7 @@ from src import market_context
 from src.rescore import history_through, rescore_results
 from src.sec_mapping import resolve_sec_ticker
 from src.statements_extract import extract_from_statements
-from src.history import history_summary, index_saved_run
+from src.history import history_summary, index_cohort_prices, index_saved_run
 from src.history_comparison import compare_indexed_runs, export_run_comparison
 from src.history_reporting import (
     build_ticker_history,
@@ -1625,6 +1625,12 @@ def freeze_large_cap_cohort(run_id: str, limit: int | None = None) -> dict:
         print(f"  {name}: {count}")
     print("Top 10: " + ", ".join(row["ticker"] for row in lc.top_names(baseline)[:10]))
     print(f"Cohort report: {artifacts['large_cap_cohort_markdown_path']}")
+    # For the dashboard's price lines only; the cohort is already frozen, so
+    # a failure here is reported, never raised.
+    try:
+        print(_large_cap_price_line(index_large_cap_prices(run_id)))
+    except (OSError, ValueError, KeyError, sqlite3.Error) as error:
+        print(f"Large-cap price snapshots not stored: {error}")
     return baseline
 
 
@@ -1980,6 +1986,44 @@ def index_history_run(run_id: str) -> None:
         f"{result['price_snapshots']['read_errors']}"
     )
     print(f"History database: {result['database_path']}")
+    try:
+        large_caps = index_large_cap_prices(run_id)
+    except (OSError, ValueError, KeyError, sqlite3.Error) as error:
+        print(f"Large-cap price snapshots not stored: {error}")
+    else:
+        if large_caps is not None:
+            print(_large_cap_price_line(large_caps))
+
+
+def index_large_cap_prices(run_id: str) -> dict | None:
+    """Store a year of prices for a frozen large-cap cohort's names.
+
+    The run never priced them (the live screen filters for size), so without
+    this the dashboard has no price line for them. None when the run has no
+    large-cap cohort.
+    """
+    from src import large_cap_cohort as lc
+
+    path = lc.existing_baseline(OUTPUT_DIR, run_id)
+    if path is None:
+        return None
+    baseline = json.loads(path.read_text(encoding="utf-8"))
+    tickers = {
+        str(row["ticker"]): row.get("country")
+        for row in baseline.get("candidates", []) if row.get("ticker")
+    }
+    return index_cohort_prices(
+        HISTORY_DATABASE, run_id, tickers, CACHE_DIR,
+        through=baseline["signal_date"], period=lc.PRICE_PERIOD, role="large_cap",
+    )
+
+
+def _large_cap_price_line(counts: dict) -> str:
+    return (
+        f"Large-cap price snapshots: {counts['indexed']} stored, "
+        f"{counts['already_present']} already held, "
+        f"{counts['skipped_missing']} missing, {counts['read_errors']} unreadable"
+    )
 
 
 def print_history_summary() -> None:

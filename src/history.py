@@ -9,7 +9,7 @@ from pathlib import Path
 import sqlite3
 
 from src.run_state import load_saved_run
-from src.price_snapshots import index_cached_price_snapshots
+from src.price_snapshots import index_cached_price_snapshots, index_cohort_price_snapshots
 
 
 SCHEMA_VERSION = 2
@@ -92,6 +92,27 @@ def index_saved_run(
         "indexed_at": indexed_at,
         "price_snapshots": price_snapshots,
     }
+
+
+def index_cohort_prices(
+    database_path: Path,
+    run_id: str,
+    tickers: dict[str, str | None],
+    cache_directory: Path,
+    through: str,
+    period: str,
+    role: str,
+) -> dict:
+    """Add price snapshots for a frozen cohort's names to an indexed run."""
+    with closing(sqlite3.connect(Path(database_path))) as connection, connection:
+        _initialize(connection)
+        if connection.execute(
+            "SELECT 1 FROM runs WHERE run_id = ?", (run_id,)
+        ).fetchone() is None:
+            raise ValueError(f"Run {run_id} is not in the history index; index it first.")
+        return index_cohort_price_snapshots(
+            connection, run_id, tickers, cache_directory, through, period, role,
+        )
 
 
 def history_summary(database_path: Path) -> dict:
