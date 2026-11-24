@@ -426,7 +426,7 @@
     async function loadOverview(){
       const data=await api('/api/overview'); $('runCount').textContent=number(data.run_count); $('resultCount').textContent=number(data.result_count);
       const latest=data.runs[0]; $('universeCount').textContent=number(latest?.universe_size); $('latestDate').textContent=date(latest?.completed_at); $('priceCoverage').textContent=`${number(data.latest_price_coverage_percent)}%`;
-      $('runSelect').replaceChildren(...data.runs.map(run=>{ const option=document.createElement('option'); option.value=run.run_id; option.textContent=`${date(run.completed_at)} · ${number(run.universe_size)}`; return option; }));
+      $('runSelect').replaceChildren(...data.runs.map(run=>{ const option=document.createElement('option'); option.value=run.run_id; option.dataset.completed=run.completed_at; if(run.copied_from_run_id)option.dataset.copy='1'; option.textContent=`${date(run.completed_at)} · ${number(run.universe_size)}${run.copied_from_run_id?' · rescored':''}`; return option; })); if(data.latest_run_id)$('runSelect').value=data.latest_run_id;
     }
     async function loadCandidates(){
       const params=new URLSearchParams({run_id:$('runSelect').value,status:$('statusFilter').value,country:$('countryFilter').value,search:$('searchFilter').value,limit:'100'});
@@ -706,14 +706,14 @@
     const day=value=>value?date(String(value).length===10?`${value}T12:00:00`:value):'—';
     function todayRow(lead,middle,detail,tone,ticker){const row=document.createElement('div');row.className='today-row';if(ticker)row.dataset.ticker=ticker;row.append(text('strong',lead),text('span',middle??'','today-name'),text('span',detail,tone||'subtle'));return row;}
     function todayList(id,rows,empty,limit=10){const root=$(id);root.replaceChildren(...rows.slice(0,limit));if(!rows.length)root.append(text('div',empty,'subtle'));else if(rows.length>limit)root.append(text('div',`and ${number(rows.length-limit)} more`,'subtle'));}
-    async function loadToday(){const ticket=todayLoads.start(),run=$('runSelect').value,runs=[...$('runSelect').options],index=runs.findIndex(option=>option.value===run),prior=runs[index+1]?.value,label=option=>option?option.textContent.split(' · ')[0]:'';
+    async function loadToday(){const ticket=todayLoads.start(),run=$('runSelect').value,runs=[...$('runSelect').options],index=runs.findIndex(option=>option.value===run),prior=runs.slice(index+1).find(option=>!option.dataset.copy&&option.dataset.completed!==runs[index]?.dataset.completed)?.value,label=option=>option?option.textContent.split(' · ')[0]:'';
       const queue=(id,screen)=>api('/api/research-queue?'+new URLSearchParams({run_id:id,screen,sort:'queue',limit:'10000'})),forRun=new URLSearchParams({run_id:run});
       const [now,before,market,watch,forward,caps,moon]=(await Promise.allSettled([queue(run,''),prior?queue(prior,'passing'):null,api('/api/market?'+forRun),api('/api/watchlists?'+forRun),api('/api/forward-tests'),api('/api/large-caps?'+forRun),api('/api/moonshot?'+new URLSearchParams({run_id:run,limit:'1'}))])).map(result=>result.status==='fulfilled'?result.value:null);
       if(todayLoads.stale(ticket))return;
       const passes=row=>String(row.screen_status||'').startsWith('passes'),passing=(now?.rows||[]).filter(passes),comparable=Boolean(now?.screen_available&&before?.available&&before.screen_available);
       let added=[],dropped=[];
       if(comparable){const was=new Set(before.rows.map(row=>row.ticker)),current=new Map(now.rows.map(row=>[row.ticker,row]));added=passing.filter(row=>!was.has(row.ticker)).sort((a,b)=>(b.score_v3??-1)-(a.score_v3??-1));dropped=before.rows.filter(row=>!passes(current.get(row.ticker)||{})).map(row=>({...row,now:current.get(row.ticker)}));}
-      $('todaySummary').textContent=`Run of ${label(runs[index])}${comparable?` compared with the run of ${label(runs[index+1])}`:''} · click a name for its page`;
+      $('todaySummary').textContent=`Run of ${label(runs[index])}${comparable?` compared with the run of ${label(runs.find(option=>option.value===prior))}`:''} · click a name for its page`;
       const events=[];
       for(const test of forward?.tests||[])if(test.next_result)events.push([test.next_result.date,`${test.title} · ${test.next_result.horizon}`]);
       if(caps?.available)for(const horizon of HORIZONS)if(caps.eligible_at?.[horizon]&&!caps.horizons.includes(horizon))events.push([caps.eligible_at[horizon],`Large-cap top 25 · ${horizon} against SPY`]);

@@ -34,8 +34,10 @@ def build_ticker_history(database_path: Path, ticker: str) -> dict:
         raise FileNotFoundError(f"History database not found: {path}")
     with closing(connect_history_read_only(path)) as connection:
         runs = connection.execute(
+            # A rescored copy (--rescore-into) repeats its original's date.
             """SELECT run_id, completed_at, fingerprint, universe_size
-               FROM runs ORDER BY completed_at, run_id"""
+               FROM runs WHERE json_extract(manifest_json, '$.copied_from_run_id') IS NULL
+               ORDER BY completed_at, run_id"""
         ).fetchall()
         timeline = []
         previous = None
@@ -178,6 +180,7 @@ def _latest_compatible_pair(database_path: Path) -> tuple[dict, dict]:
         rows = connection.execute(
             """SELECT run_id, completed_at, fingerprint, universe_size, completed_count
                FROM runs WHERE status = 'complete'
+                 AND json_extract(manifest_json, '$.copied_from_run_id') IS NULL
                ORDER BY completed_at DESC, run_id DESC"""
         ).fetchall()
     runs = [

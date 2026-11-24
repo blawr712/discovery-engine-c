@@ -35,6 +35,14 @@ from src.watchlists import WatchlistStore
 DASHBOARD_HTML = Path(__file__).with_name("dashboard_assets") / "index.html"
 
 
+# A rescored copy of a run (--rescore-into) shares the original's completion
+# time. It is listed after its original and never chosen as the latest run or
+# as the run another is compared with.
+COPIED_FROM_SQL = "json_extract(manifest_json, '$.copied_from_run_id')"
+RUN_ORDER_SQL = f"ORDER BY completed_at DESC, {COPIED_FROM_SQL} IS NOT NULL, run_id DESC"
+LATEST_RUN_SQL = f"SELECT run_id FROM runs WHERE {COPIED_FROM_SQL} IS NULL {RUN_ORDER_SQL} LIMIT 1"
+
+
 class DashboardStore:
     """Bounded dashboard queries with isolated watchlist persistence."""
 
@@ -60,14 +68,15 @@ class DashboardStore:
     def overview(self) -> dict:
         with closing(connect_history_read_only(self.database_path)) as connection:
             runs = connection.execute(
-                """SELECT run_id, completed_at, universe_size, completed_count,
-                          fingerprint
-                   FROM runs ORDER BY completed_at DESC, run_id DESC"""
+                f"""SELECT run_id, completed_at, universe_size, completed_count,
+                          fingerprint, {COPIED_FROM_SQL}
+                   FROM runs {RUN_ORDER_SQL}"""
             ).fetchall()
             result_count = connection.execute(
                 "SELECT COUNT(*) FROM results"
             ).fetchone()[0]
-            latest_run_id = runs[0][0] if runs else None
+            originals = [row for row in runs if row[5] is None]
+            latest_run_id = (originals or runs)[0][0] if runs else None
             latest_candidates = connection.execute(
                 "SELECT COUNT(*) FROM results WHERE run_id = ? AND status = 'OK'",
                 (latest_run_id,),
@@ -85,7 +94,7 @@ class DashboardStore:
         return {
             "run_count": len(runs),
             "result_count": result_count,
-            "latest_run_id": runs[0][0] if runs else None,
+            "latest_run_id": latest_run_id,
             "latest_price_snapshot_count": latest_price_snapshots,
             "latest_candidate_count": latest_candidates,
             "latest_price_coverage_percent": round(
@@ -95,7 +104,7 @@ class DashboardStore:
                 {
                     "run_id": row[0], "completed_at": row[1],
                     "universe_size": row[2], "completed_count": row[3],
-                    "fingerprint": row[4],
+                    "fingerprint": row[4], "copied_from_run_id": row[5],
                 }
                 for row in runs
             ],
@@ -113,7 +122,7 @@ class DashboardStore:
         with closing(connect_history_read_only(self.database_path)) as connection:
             if not run_id:
                 latest = connection.execute(
-                    "SELECT run_id FROM runs ORDER BY completed_at DESC, run_id DESC LIMIT 1"
+                    LATEST_RUN_SQL
                 ).fetchone()
                 if latest is None:
                     return {"run_id": None, "total": 0, "rows": []}
@@ -175,7 +184,7 @@ class DashboardStore:
         with closing(connect_history_read_only(self.database_path)) as connection:
             if not run_id:
                 latest = connection.execute(
-                    "SELECT run_id FROM runs ORDER BY completed_at DESC, run_id DESC LIMIT 1"
+                    LATEST_RUN_SQL
                 ).fetchone()
                 if latest is None:
                     raise ValueError("No indexed runs are available")
@@ -593,7 +602,7 @@ class DashboardStore:
         with closing(connect_history_read_only(self.database_path)) as connection:
             if not run_id:
                 latest = connection.execute(
-                    "SELECT run_id FROM runs ORDER BY completed_at DESC, run_id DESC LIMIT 1"
+                    LATEST_RUN_SQL
                 ).fetchone()
                 if latest is None:
                     raise ValueError("No indexed runs are available")
@@ -680,8 +689,8 @@ class DashboardStore:
         watchlists = self.watchlist_store.list_all()
         with closing(connect_history_read_only(self.database_path)) as connection:
             runs = connection.execute(
-                """SELECT run_id, fingerprint, universe_size FROM runs
-                   ORDER BY completed_at DESC, run_id DESC"""
+                f"""SELECT run_id, fingerprint, universe_size, completed_at,
+                          {COPIED_FROM_SQL} FROM runs {RUN_ORDER_SQL}"""
             ).fetchall()
             run_ids = [row[0] for row in runs]
             if not run_ids:
@@ -689,19 +698,23 @@ class DashboardStore:
                     "selected_run_id": None, "previous_run_id": None,
                     "comparison_warnings": [], "watchlists": watchlists,
                 }
-            selected_run_id = run_id or run_ids[0]
+            selected_run_id = run_id or next(
+                (row[0] for row in runs if row[4] is None), run_ids[0]
+            )
             if selected_run_id not in run_ids:
                 raise ValueError(f"Run is not indexed: {selected_run_id}")
             selected_index = run_ids.index(selected_run_id)
-            previous_run_id = (
-                run_ids[selected_index + 1]
-                if selected_index + 1 < len(run_ids) else None
+            # The run before this one: an original completed earlier, never
+            # the selected run's own copy or original.
+            previous = next(
+                (
+                    row for row in runs[selected_index + 1:]
+                    if row[4] is None and row[3] != runs[selected_index][3]
+                ),
+                None,
             )
-            comparison_warnings = _watchlist_warnings(
-                runs[selected_index],
-                runs[selected_index + 1]
-                if selected_index + 1 < len(runs) else None,
-            )
+            previous_run_id = previous[0] if previous else None
+            comparison_warnings = _watchlist_warnings(runs[selected_index], previous)
             if not any(watchlist["items"] for watchlist in watchlists):
                 return {
                     "selected_run_id": selected_run_id,
