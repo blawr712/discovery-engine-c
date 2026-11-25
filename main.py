@@ -300,6 +300,7 @@ def main(arguments=None):
                 HISTORY_DATABASE,
                 port=args.dashboard_port,
                 moonshot_directory=OUTPUT_DIR,
+                ai_review_directory=AI_REVIEW_DIR,
             )
         except (FileNotFoundError, OSError, ValueError, sqlite3.Error) as error:
             raise SystemExit(f"Unable to start history dashboard: {error}") from error

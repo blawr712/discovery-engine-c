@@ -7,6 +7,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
 import sqlite3
+import threading
 from urllib.parse import parse_qs, unquote, urlparse
 
 from src.history import connect_history_read_only
@@ -52,6 +53,7 @@ class DashboardStore:
         watchlist_path: Path | None = None,
         moonshot_directory: Path | None = None,
         notes_path: Path | None = None,
+        ai_review_directory: Path | None = None,
     ):
         self.database_path = Path(database_path)
         self.note_store = CompanyNoteStore(
@@ -64,6 +66,11 @@ class DashboardStore:
             moonshot_directory
             or self.database_path.parent.parent / "exports"
         )
+        self.ai_review_directory = Path(
+            ai_review_directory or self.moonshot_store.artifact_directory.parent / "ai_review"
+        )
+        self._review_cache: dict[str, tuple] = {}
+        self._review_lock = threading.Lock()
 
     def overview(self) -> dict:
         with closing(connect_history_read_only(self.database_path)) as connection:
@@ -531,24 +538,89 @@ class DashboardStore:
                 return row
         return None
 
-    def _ai_reviews(self, run_id: str | None) -> dict:
-        """The run's frozen AI reviews as a note per ticker, if any are frozen."""
-        from src.ai_review_report import report_names
-        from src.ai_review_resolution import load_ai_reviews
+    def _review_set(self, run_id: str | None) -> dict | None:
+        """A run's AI reviews, frozen or not, rebuilt only when their files change."""
+        from src import ai_review_view
 
         if not run_id or not RUN_ID_PATTERN.fullmatch(str(run_id)):
-            return {"available": False, "by_ticker": {}}
+            return None
         directory = self.moonshot_store.artifact_directory
-        try:
-            artifact = load_ai_reviews(directory, run_id)
-        except (OSError, ValueError):
-            artifact = None
-        if artifact is None:
+        key = ai_review_view.signature(directory, self.ai_review_directory, run_id)
+        # One lock: requests arriving together wait for one check of the files instead of repeating it.
+        with self._review_lock:
+            cached = self._review_cache.get(run_id)
+            if cached and cached[0] == key:
+                return cached[1]
+            try:
+                review_set = ai_review_view.load_review_set(directory, self.ai_review_directory, run_id) if key else None
+            except (OSError, ValueError, KeyError):
+                review_set = None
+            self._review_cache[run_id] = (key, review_set)
+            return review_set
+
+    def _review_run(self, run_id: str | None) -> tuple[str | None, str | None]:
+        """The run whose reviews to show for a snapshot, and why if it is another."""
+        from src import ai_review_view
+
+        if run_id and self._review_set(run_id):
+            return run_id, None
+        original = None
+        if run_id and RUN_ID_PATTERN.fullmatch(str(run_id)) and self.database_path.is_file():
+            with closing(connect_history_read_only(self.database_path)) as connection:
+                found = connection.execute(
+                    f"SELECT {COPIED_FROM_SQL} FROM runs WHERE run_id = ?", (run_id,)
+                ).fetchone()
+            original = found[0] if found else None
+        if original and self._review_set(original):
+            return original, "This snapshot is a rescored copy; showing the reviews of the run it was copied from."
+        runs = ai_review_view.review_runs(self.moonshot_store.artifact_directory, self.ai_review_directory)
+        for candidate in reversed(runs):
+            if self._review_set(candidate):
+                return candidate, ("No AI review for this snapshot; showing the newest." if run_id else None)
+        return None, None
+
+    def ai_review(self, run_id: str | None = None) -> dict:
+        """The AI review tab: counts, one line per name in screen order, data problems."""
+        from src import ai_review_view
+
+        chosen, note = self._review_run(run_id)
+        if chosen is None:
+            return {
+                "available": False,
+                "message": "No AI reviews yet. Prepare a run with python main.py --ai-review-prepare "
+                "RUN_ID, then run the /ai-review skill.",
+            }
+        view = ai_review_view.summary_view(self._review_set(chosen), self._queue_rows(chosen))
+        return {"available": True, "fallback_note": note, **view}
+
+    def ai_review_name(self, ticker: str, run_id: str | None = None) -> dict:
+        """One company's review, laid out for reading."""
+        from src import ai_review_view
+
+        chosen, note = self._review_run(run_id)
+        normalized = str(ticker).strip().upper()
+        review_set = self._review_set(chosen) if chosen else None
+        detail = None
+        if review_set:
+            detail = ai_review_view.name_view(review_set, normalized, self._queue_row(chosen, normalized))
+        if detail is None:
+            return {"available": False, "message": f"{normalized} has no AI review in this run."}
+        return {"available": True, "fallback_note": note, **detail}
+
+    def _queue_rows(self, run_id: str) -> dict[str, dict]:
+        document = self._export_document("research_queue", run_id, required=False) or {}
+        return {str(row.get("ticker")): row for row in document.get("queue", [])}
+
+    def _ai_reviews(self, run_id: str | None) -> dict:
+        """The run's AI reviews as a note per ticker, frozen or not yet frozen."""
+        review_set = self._review_set(run_id)
+        if review_set is None:
             return {"available": False, "by_ticker": {}}
-        dry_run = bool(artifact.get("dry_run"))
-        html_name, _ = report_names(run_id, dry_run)
+        artifact = review_set["artifact"]
         by_ticker = {}
         for entry in artifact.get("names") or []:
+            if entry.get("status") == "missing":
+                continue
             review = entry.get("review") or {}
             by_ticker[str(entry.get("ticker"))] = {
                 "verdict": entry.get("verdict"),
@@ -557,10 +629,11 @@ class DashboardStore:
             }
         return {
             "available": True,
-            "dry_run": dry_run,
+            "frozen": review_set["frozen"],
+            "dry_run": bool(artifact.get("dry_run")),
             "checklist_version": artifact.get("checklist_version"),
             "reviewed": len(by_ticker),
-            "report_url": f"/ai-review/{run_id}" if (directory / html_name).is_file() else None,
+            "report_url": f"/ai-review/{run_id}" if review_set.get("report_available") else None,
             "by_ticker": by_ticker,
         }
 
@@ -836,11 +909,14 @@ def create_dashboard_server(
     host: str = "127.0.0.1",
     watchlist_path: Path | None = None,
     moonshot_directory: Path | None = None,
+    ai_review_directory: Path | None = None,
 ) -> ThreadingHTTPServer:
     """Create a loopback-only dashboard server without starting its loop."""
     if isinstance(port, bool) or not isinstance(port, int) or not 0 <= port <= 65535:
         raise ValueError("dashboard port must be between 0 and 65535")
-    store = DashboardStore(database_path, watchlist_path, moonshot_directory)
+    store = DashboardStore(
+        database_path, watchlist_path, moonshot_directory, ai_review_directory=ai_review_directory,
+    )
     store.overview()
     html = DASHBOARD_HTML.read_bytes()
     # Fonts ship with the page so the dashboard never calls out to the network.
@@ -904,6 +980,11 @@ def create_dashboard_server(
                     self._json(200, store.market_context(run_id=_one(query, "run_id")))
                 elif parsed.path == "/api/forward-tests":
                     self._json(200, store.forward_tests())
+                elif parsed.path == "/api/ai-review":
+                    self._json(200, store.ai_review(run_id=_one(query, "run_id")))
+                elif parsed.path.startswith("/api/ai-review/"):
+                    ticker = unquote(parsed.path.removeprefix("/api/ai-review/"))
+                    self._json(200, store.ai_review_name(ticker, run_id=_one(query, "run_id")))
                 elif parsed.path == "/api/large-caps":
                     self._json(200, store.large_caps(run_id=_one(query, "run_id")))
                 elif parsed.path == "/api/weekly":
@@ -1027,12 +1108,14 @@ def run_dashboard(
     database_path: Path,
     port: int = 8765,
     moonshot_directory: Path | None = None,
+    ai_review_directory: Path | None = None,
 ) -> None:
     """Serve the dashboard on loopback until interrupted."""
     if isinstance(port, bool) or not isinstance(port, int) or not 1 <= port <= 65535:
         raise ValueError("dashboard port must be between 1 and 65535")
     server = create_dashboard_server(
         database_path, port=port, moonshot_directory=moonshot_directory,
+        ai_review_directory=ai_review_directory,
     )
     print(f"Discovery Engine dashboard: http://127.0.0.1:{port}")
     print("Indexed history is read-only; watchlist edits stay local. Press Ctrl+C to stop.")

@@ -384,8 +384,23 @@ company in queue order (never sorted by verdict): the verdict and its
 reason, findings with their quotes linked to the filing on EDGAR, the data
 check, the company against its closest-peer and leader medians, the bear
 case and open questions. Outcomes by verdict appear once a horizon resolves.
-The dashboard's research screen shows each reviewed name's verdict, linked to
-its card; rerun the report after a resolution to refresh the outcomes.
+Rerun the report after a resolution to refresh the outcomes.
+
+The dashboard's **AI review** tab lays the same reviews out for reading, and
+works before a cohort is frozen: a run whose reviews are still in
+`data/ai_review/RUN_ID` is checked the way `--ai-review-check` checks it and
+labelled *Not frozen* (a frozen dry run is labelled *Dry run*). The tab only
+reads; freezing stays a separate step. Its list keeps the screen's order and
+shows each name's verdict, deciding reason, findings by severity, data-check
+disagreements and deal flag, filterable by verdict. Below it, every
+disagreement between our figures and the filings is grouped by figure, since
+each one is a possible engine data bug. A company's page (`#ai-review/TICKER`,
+arrow keys step through the list) opens with the verdict and its reason, then
+the figures the screen saw, our numbers against the filings, the peer
+comparison, the findings most serious first with their quotes linked to
+EDGAR, the bear case and open questions. The research screen's verdict chips
+open that page. Reviewer prose shows field names as words; quotes are left
+word for word.
 
 Canadian names with no SEC registrant get a `not_reviewed` review written by
 code, since SEDAR+ may not be read automatically. A name that fails (for

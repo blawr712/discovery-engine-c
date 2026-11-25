@@ -486,6 +486,10 @@
 - Large-cap cohort names now get a year of price snapshots from the cohort's
   two-year cache, at freeze and on `--index-run`, so the dashboard draws their
   price lines
+- Added the dashboard's AI review tab: verdict counts, one line per reviewed
+  name in screen order, data-check disagreements grouped by figure, and a
+  readable page per company. Reviews not frozen yet are shown, read only and
+  labelled not frozen; the screen's verdict chips open the company's page
 
 ## v0.3.0 Intelligence — 2026-08-09
 

@@ -170,7 +170,12 @@ artifact to the run's resolved research cohort as an `ai_review_comparison`,
 reading but never modifying the baseline. `src/ai_review_report.py`
 (`--ai-review-report`) renders the artifact as an HTML and Markdown report,
 and the dashboard reads the same artifact to show a verdict note beside each
-reviewed name and serves the report at `/ai-review/RUN_ID`. For each
+reviewed name and serves the report at `/ai-review/RUN_ID`. `src/ai_review_view.py`
+builds the dashboard's AI review tab (`/api/ai-review`, `/api/ai-review/TICKER`)
+from the frozen artifact, or, before freezing, from `check_reviews` over the
+prepared folder, labelled not frozen; it never writes. Packets and peer tables
+are used only when their hash matches the one recorded for the review, and the
+store caches each run's set until its files change. For each
 resolved horizon it also measures every frozen score in `compared_scores`:
 its rank correlation with realized excess returns and its quintile ladder on
 the names it scored, and a head-to-head on the names all of them scored, so a
