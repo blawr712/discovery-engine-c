@@ -54,6 +54,8 @@ class DashboardStore:
         moonshot_directory: Path | None = None,
         notes_path: Path | None = None,
         ai_review_directory: Path | None = None,
+        tracker_directory: Path | None = None,
+        price_fetcher=None,
     ):
         self.database_path = Path(database_path)
         self.note_store = CompanyNoteStore(
@@ -71,6 +73,14 @@ class DashboardStore:
         )
         self._review_cache: dict[str, tuple] = {}
         self._review_lock = threading.Lock()
+        # The since-frozen tracker keeps its prices apart from the history
+        # database, which stays read-only; they are fetched only on request.
+        self.tracker_directory = Path(
+            tracker_directory or self.moonshot_store.artifact_directory.parent / "cache" / "tracker"
+        )
+        self.price_fetcher = price_fetcher
+        self._tracker_lock = threading.Lock()
+        self._cohort_cache: dict[str, tuple] = {}
 
     def overview(self) -> dict:
         with closing(connect_history_read_only(self.database_path)) as connection:
@@ -607,6 +617,63 @@ class DashboardStore:
             return {"available": False, "message": f"{normalized} has no AI review in this run."}
         return {"available": True, "fallback_note": note, **detail}
 
+    def _tracker_cohort(self, run_id: str | None) -> tuple[dict | None, list[str]]:
+        """The frozen cohort to track (the chosen run, else the newest) and every frozen run."""
+        from src import ai_review_view, tracker
+
+        directory = self.moonshot_store.artifact_directory
+        runs = tracker.frozen_runs(directory)
+        if not runs:
+            return None, runs
+        chosen = run_id if run_id in runs else runs[0]
+        review_set = self._review_set(chosen)
+        paths = tracker.baseline_paths(directory, chosen)
+        key = (tuple(sorted((str(path), path.stat().st_mtime_ns) for path in paths.values())), id(review_set))
+        cached = self._cohort_cache.get(chosen)
+        if cached and cached[0] == key:
+            return cached[1], runs
+        review_names, note = None, None
+        if review_set:
+            view = ai_review_view.summary_view(review_set, self._queue_rows(chosen))
+            review_names = view["names"]
+            note = "dry run" if view.get("dry_run") else (None if view.get("frozen") else "not frozen")
+        cohort = tracker.build_cohort(directory, chosen, review_names, note)
+        self._cohort_cache[chosen] = (key, cohort)
+        return cohort, runs
+
+    def tracker(self, run_id: str | None = None) -> dict:
+        """Returns since the freeze for the top of a frozen cohort, from stored prices."""
+        from src import tracker
+
+        cohort, runs = self._tracker_cohort(run_id)
+        if cohort is None:
+            return {
+                "available": False,
+                "message": "No frozen cohort yet. Each monthly cycle freezes one; for a past run use "
+                "python main.py --freeze-research-baseline RUN_ID.",
+            }
+        prices = tracker.load_prices(self.tracker_directory, cohort["run_id"])
+        return {"available": True, "runs": runs, **tracker.build_view(cohort, prices)}
+
+    def tracker_refresh(self, run_id: str | None = None) -> dict:
+        """Fetch the latest prices for a tracked cohort, then return the view.
+
+        Requests arriving together share one fetch: a refresh within the last
+        minute is reused rather than repeated.
+        """
+        from datetime import datetime, timedelta, timezone
+        from src import tracker
+
+        cohort, _ = self._tracker_cohort(run_id)
+        if cohort is not None:
+            with self._tracker_lock:
+                prices = tracker.load_prices(self.tracker_directory, cohort["run_id"])
+                last = (prices or {}).get("last_attempt_at") or (prices or {}).get("fetched_at")
+                recent = last and datetime.now(timezone.utc) - datetime.fromisoformat(last) < timedelta(minutes=1)
+                if not recent:
+                    tracker.refresh_prices(self.tracker_directory, cohort, fetch=self.price_fetcher)
+        return self.tracker(run_id)
+
     def _queue_rows(self, run_id: str) -> dict[str, dict]:
         document = self._export_document("research_queue", run_id, required=False) or {}
         return {str(row.get("ticker")): row for row in document.get("queue", [])}
@@ -910,12 +977,15 @@ def create_dashboard_server(
     watchlist_path: Path | None = None,
     moonshot_directory: Path | None = None,
     ai_review_directory: Path | None = None,
+    tracker_directory: Path | None = None,
+    price_fetcher=None,
 ) -> ThreadingHTTPServer:
     """Create a loopback-only dashboard server without starting its loop."""
     if isinstance(port, bool) or not isinstance(port, int) or not 0 <= port <= 65535:
         raise ValueError("dashboard port must be between 0 and 65535")
     store = DashboardStore(
         database_path, watchlist_path, moonshot_directory, ai_review_directory=ai_review_directory,
+        tracker_directory=tracker_directory, price_fetcher=price_fetcher,
     )
     store.overview()
     html = DASHBOARD_HTML.read_bytes()
@@ -985,6 +1055,8 @@ def create_dashboard_server(
                 elif parsed.path.startswith("/api/ai-review/"):
                     ticker = unquote(parsed.path.removeprefix("/api/ai-review/"))
                     self._json(200, store.ai_review_name(ticker, run_id=_one(query, "run_id")))
+                elif parsed.path == "/api/tracker":
+                    self._json(200, store.tracker(run_id=_one(query, "run_id")))
                 elif parsed.path == "/api/large-caps":
                     self._json(200, store.large_caps(run_id=_one(query, "run_id")))
                 elif parsed.path == "/api/weekly":
@@ -1035,6 +1107,8 @@ def create_dashboard_server(
                 parts = [part for part in path.split("/") if part]
                 if parts == ["api", "watchlists"]:
                     self._json(201, store.create_watchlist(payload.get("name")))
+                elif parts == ["api", "tracker", "refresh"]:
+                    self._json(200, store.tracker_refresh(run_id=payload.get("run_id")))
                 elif len(parts) == 3 and parts[:2] == ["api", "notes"]:
                     self._json(200, store.set_company_note(parts[2], payload))
                 elif len(parts) == 4 and parts[:2] == ["api", "watchlists"] and parts[3] == "items":
@@ -1118,7 +1192,8 @@ def run_dashboard(
         ai_review_directory=ai_review_directory,
     )
     print(f"Discovery Engine dashboard: http://127.0.0.1:{port}")
-    print("Indexed history is read-only; watchlist edits stay local. Press Ctrl+C to stop.")
+    print("Indexed history is read-only; watchlist edits stay local. The Since frozen tab fetches")
+    print("prices from Yahoo Finance only while it is open. Press Ctrl+C to stop.")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

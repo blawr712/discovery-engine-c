@@ -249,19 +249,27 @@
     .problem-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(340px,1fr)); gap:12px; margin-top:10px; }
     .toolbar-row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:0 0 10px; } .toolbar-row .spacer { flex:1; } .toolbar-row input { height:30px; min-width:240px; font-size:12px; }
     .toggle-button.active { border-color:var(--blue); box-shadow:inset 0 0 0 1px var(--blue); }
+    .tracker-group { margin:22px 0 34px; } .tracker-group+.tracker-group { border-top:1px solid var(--line); padding-top:26px; }
+    .tracker-group h3 { font-size:18px; margin-bottom:2px; } .tracker-group .stat-row strong.positive,.tracker-group .stat-row strong.negative { font-weight:700; }
+    .tracker-chart-head { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:8px; } .tracker-chart { height:320px; }
+    .tracker-verdicts:empty { display:none; } .tracker-verdicts { margin:0 0 6px; padding:12px 14px; border:1px solid var(--line); border-radius:12px; background:var(--card); }
+    .tracker-group tbody tr.selected { background:#123039; box-shadow:inset 3px 0 0 var(--green); }
+    .open-link::after { content:'↗'; } .open-link { cursor:pointer; margin-left:7px; padding:1px 5px; border:1px solid var(--line); border-radius:6px; color:var(--muted); font-size:11px; text-decoration:none; } .open-link:hover { color:var(--ink); border-color:#3d5661; }
+    #trackerStatus .live { color:var(--green); font-weight:800; }
     .review-list { margin:8px 0 0; padding-left:18px; } .review-list li { margin:0 0 8px; color:#c6d8d0; line-height:1.55; }
     .deal-note { margin-top:6px; color:#d9c28a; font-size:12px; } .filing-line { padding:4px 0; font-size:13px; }
     #aiReviewSummary { display:flex; flex-wrap:wrap; align-items:center; gap:4px; } #aiReviewSummary a { color:var(--blue); }
   </style>
 </head>
 <body>
-  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="i-today" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-6h4v6"/></symbol><symbol id="i-queue" viewBox="0 0 24 24"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></symbol><symbol id="i-large-caps" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="1"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h2M13 15h2"/></symbol><symbol id="i-moonshots" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></symbol><symbol id="i-candidates" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></symbol><symbol id="i-watchlists" viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z"/></symbol><symbol id="i-compare" viewBox="0 0 24 24"><rect x="3" y="4" width="7" height="16" rx="1"/><rect x="14" y="4" width="7" height="16" rx="1"/></symbol><symbol id="i-market" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></symbol><symbol id="i-changes" viewBox="0 0 24 24"><path d="M7 20V4M3 8l4-4 4 4M17 4v16M13 16l4 4 4-4"/></symbol><symbol id="i-forward" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol><symbol id="i-evidence" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></symbol><symbol id="i-overview" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></symbol><symbol id="i-ai-review" viewBox="0 0 24 24"><path d="M13 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h5"/><path d="M13 3l5 5v2"/><circle cx="16" cy="16" r="3.5"/><path d="m18.5 18.5 3 3"/></symbol></defs></svg>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="i-today" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-6h4v6"/></symbol><symbol id="i-queue" viewBox="0 0 24 24"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></symbol><symbol id="i-large-caps" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="1"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h2M13 15h2"/></symbol><symbol id="i-moonshots" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></symbol><symbol id="i-candidates" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></symbol><symbol id="i-watchlists" viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z"/></symbol><symbol id="i-compare" viewBox="0 0 24 24"><rect x="3" y="4" width="7" height="16" rx="1"/><rect x="14" y="4" width="7" height="16" rx="1"/></symbol><symbol id="i-market" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></symbol><symbol id="i-changes" viewBox="0 0 24 24"><path d="M7 20V4M3 8l4-4 4 4M17 4v16M13 16l4 4 4-4"/></symbol><symbol id="i-forward" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol><symbol id="i-evidence" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></symbol><symbol id="i-overview" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></symbol><symbol id="i-ai-review" viewBox="0 0 24 24"><path d="M13 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h5"/><path d="M13 3l5 5v2"/><circle cx="16" cy="16" r="3.5"/><path d="m18.5 18.5 3 3"/></symbol><symbol id="i-tracker" viewBox="0 0 24 24"><path d="M3 20h18"/><path d="M4 16l4.5-5 3.5 3 6.5-8"/><path d="M8.5 3v3"/><circle cx="8.5" cy="3" r=".6"/></symbol></defs></svg>
   <div class="app-shell">
   <aside class="sidebar"><div class="brand"><div class="brand-mark"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17l5.5-6 3.5 3L20 6.5"/><path d="M15 6.5h5v5"/></svg></div><div><strong>Discovery</strong><span>Research terminal</span></div></div><nav>
     <a href="#today"><svg class="nav-icon" aria-hidden="true"><use href="#i-today"/></svg><span>Today</span></a>
     <div class="nav-label">Research</div>
     <a href="#queue"><svg class="nav-icon" aria-hidden="true"><use href="#i-queue"/></svg><span>Research screen</span></a>
     <a href="#ai-review"><svg class="nav-icon" aria-hidden="true"><use href="#i-ai-review"/></svg><span>AI review</span></a>
+    <a href="#tracker"><svg class="nav-icon" aria-hidden="true"><use href="#i-tracker"/></svg><span>Since frozen</span></a>
     <a href="#large-caps"><svg class="nav-icon" aria-hidden="true"><use href="#i-large-caps"/></svg><span>Large caps</span></a>
     <a href="#moonshots"><svg class="nav-icon" aria-hidden="true"><use href="#i-moonshots"/></svg><span>Moonshots</span></a>
     <a href="#candidates"><svg class="nav-icon" aria-hidden="true"><use href="#i-candidates"/></svg><span>Candidates</span></a>
@@ -377,6 +385,15 @@
       </div>
       <div id="aiReviewDetail" hidden></div>
     </section>
+    <section id="tracker" class="panel section-anchor">
+      <div class="panel-head"><div><div class="eyebrow">Context only · each name measured from its close on the freeze date, the way the forward tests measure it · a few weeks of small-cap prices are mostly noise · decides nothing, changes nothing · not a recommendation</div><h2>Since frozen</h2><div class="subtle" id="trackerSummary">Loading frozen cohorts…</div></div><div class="filters"><select id="trackerRun" aria-label="Frozen cohort"></select><button id="trackerRefresh" type="button">Refresh prices</button></div></div>
+      <div id="trackerUnavailable" class="empty" hidden></div>
+      <div id="trackerContent" hidden>
+        <div class="toolbar-row"><span id="trackerStatus" class="subtle"></span><span class="spacer"></span><button id="trackerAuto" class="small-button toggle-button" type="button" title="Fetch new prices every 15 minutes while this tab is open">Auto-refresh</button><button id="trackerTradingView" class="small-button" type="button" title="Download a watchlist file to import into TradingView">TradingView list</button><button id="trackerCopy" class="small-button" type="button" title="Copy every ticker, comma separated, to paste into Yahoo Finance or a broker's watchlist">Copy tickers</button></div>
+        <div id="trackerGroups"></div>
+        <div class="note">Prices are Yahoo Finance daily bars, adjusted for splits and dividends; while U.S. markets are open the latest price is today's so far, delayed about 15 minutes. Each name is measured from the close on or before the freeze date against SPY, or the TSX 60 (XIU.TO) for Canadian listings, in its own currency: the forward tests' own rule, so these figures preview the official results due on the dates shown. A name whose prices stop is held at its last price and flagged. Only the official results count, and nothing on this tab changes a cohort, a score or a rule.</div>
+      </div>
+    </section>
     <section id="large-caps" class="panel section-anchor">
       <div class="panel-head"><div><div class="eyebrow">Forward test large-cap-v1 · companies above $10B ranked by improvement-v1 · a list to research, not a recommendation · SPY is the bar</div><h2>Large-cap top 25</h2><div class="subtle" id="largeCapSummary">Loading large-cap cohort…</div></div></div>
       <div id="largeCapUnavailable" class="empty" hidden></div>
@@ -456,7 +473,7 @@
       for(const link of document.querySelectorAll('.sidebar nav a')){const on=link.getAttribute('href')===`#${marked}`;link.classList.toggle('active',on);if(on){link.setAttribute('aria-current','page');link.scrollIntoView({block:'nearest',inline:'nearest'});}else link.removeAttribute('aria-current');}
       for(const wrap of $(id).querySelectorAll('.table-wrap'))if(wrap._top)wrap.scrollTop=wrap._top;
       scrollTo(0,previous==='company'&&id!=='company'?$(id)._scroll||0:0);for(const table of $(id).querySelectorAll('table[data-pin]'))pinOffsets(table);
-      if(id==='company')ready.then(()=>renderCompany(ticker));if(id==='ai-review')ready.then(()=>showAiReview(ticker));}
+      if(id==='company')ready.then(()=>renderCompany(ticker));if(id==='ai-review')ready.then(()=>showAiReview(ticker));if(id==='tracker')ready.then(showTracker);}
     // Opening a company remembers the list it came from, so Previous/Next and the arrow keys walk that list.
     function openCompany(row){companyContext={view:row.closest('main > section').id,tickers:[...row.parentElement.children].map(item=>item.dataset.ticker).filter(Boolean)};location.hash=`#company/${encodeURIComponent(row.dataset.ticker)}`;}
     function updateCompanyBar(ticker){companyTicker=ticker;const {view,tickers}=companyContext,index=tickers.indexOf(ticker),label=document.querySelector(`.sidebar nav a[href="#${view}"] span`);
@@ -786,6 +803,102 @@
       refreshTable('largeCapRows');
       $('largeCapNote').textContent=`${data.interpretation_warning??''} Inputs shows how many of the four improvement-v1 inputs the name had; a name missing fundamentals is ranked on what it has, sometimes momentum alone. Returns are against SPY over each horizon and decide nothing until 12 cohorts reach 6M.`;
     }
+    // Since frozen: the top of each frozen cohort measured from its freeze-date close. Prices are fetched only while this tab is open.
+    const TRACKER_COLORS={cohort:'#38d996',SPY:'#f4bd50',IWM:'#55a7ff','XIU.TO':'#c89cff'},TRACKER_REFRESH_MS=15*60*1000,trackerLoads=latest(),trackerSelected={};
+    let trackerData=null,trackerBusy=false;
+    const ptsText=value=>value==null?'—':`${value>0?'+':''}${one(value)} pts`;
+    const runDay=run=>date(`${run.slice(0,4)}-${run.slice(4,6)}-${run.slice(6,8)}T12:00:00`);
+    const trackerAge=data=>{const last=data?.last_attempt_at||data?.fetched_at;return last?Date.now()-Date.parse(last):Infinity;};
+    const trackerAuto=()=>readStore('de.tracker.auto',true)!==false;
+    function showTracker(){if(!trackerData)return loadTracker().catch(error=>notify(error.message));if(trackerData.available&&trackerAuto()&&!trackerBusy&&trackerAge(trackerData)>TRACKER_REFRESH_MS)return loadTracker(true).catch(error=>notify(error.message));}
+    async function loadTracker(refresh=false){
+      const ticket=trackerLoads.start(),run=$('trackerRun').value,button=$('trackerRefresh');
+      if(refresh){trackerBusy=true;button.disabled=true;button.textContent='Refreshing…';if(trackerData)renderTracker();}
+      try{
+        const data=refresh?await api('/api/tracker/refresh',{method:'POST',body:JSON.stringify({run_id:run||null})}):await api('/api/tracker?'+new URLSearchParams(run?{run_id:run}:{}));
+        if(trackerLoads.stale(ticket))return;trackerData=data;
+      }finally{if(refresh){trackerBusy=false;button.disabled=false;button.textContent='Refresh prices';}}
+      renderTracker();
+      if(!refresh&&trackerData.available&&currentView==='tracker'&&(!trackerData.has_prices||trackerAuto()&&trackerAge(trackerData)>TRACKER_REFRESH_MS))await loadTracker(true);
+    }
+    function trackerGroupBlock(key,withVerdict){
+      const block=node('div','tracker-group'),title=document.createElement('h3'),meta=text('div','','subtle'),stats=node('div','stat-row'),verdicts=node('div','tracker-verdicts'),legend=node('div','legend'),chartTitle=text('div','','subtle'),back=text('button','Show the whole cohort','small-button'),svg=svgElement('svg',{class:'price-chart tracker-chart',viewBox:'0 0 800 290'}),shell=node('div','chart-shell',node('div','tracker-chart-head',chartTitle,back),legend,svg);
+      back.type='button';back.hidden=true;block.dataset.group=key;
+      const table=document.createElement('table'),head=document.createElement('tr'),body=document.createElement('tbody');table.className='sortable';table.dataset.pin='2';body.id=`trackerRows-${key}`;
+      for(const label of ['#','Ticker','Company',...(withVerdict?['Verdict']:[]),'Since frozen','Frozen at','Latest','Today','Return','Benchmark','vs benchmark']){const th=text('th',label);if(['#','Frozen at','Latest','Today','Return','vs benchmark'].includes(label))th.className='num';if(label==='#')th.dataset.first='ascending';if(label==='Since frozen')th.className='nosort';head.append(th);}
+      table.append(node('thead','',head),body);block.append(node('div','',title,meta),stats,verdicts,shell,node('div','table-wrap tall',table));
+      block._parts={title,meta,stats,verdicts,legend,chartTitle,back,svg,body,shell,withVerdict};
+      back.addEventListener('click',()=>{trackerSelected[key]=null;renderTracker();});
+      body.addEventListener('click',event=>{const row=event.target.closest('tr[data-ticker]');if(!row||event.target.closest('a'))return;if(event.target.closest('[data-open]')){openCompany(row);return;}trackerSelected[key]=trackerSelected[key]===row.dataset.ticker?null:row.dataset.ticker;renderTracker();shell.scrollIntoView({block:'nearest',behavior:'smooth'});});
+      $('trackerGroups').append(block);tableTools(body.id,`since-frozen-${key}`);return block;}
+    let trackerBlocks={};
+    function renderTracker(){
+      const data=trackerData;$('trackerUnavailable').hidden=data.available;$('trackerContent').hidden=!data.available;
+      if(!data.available){$('trackerUnavailable').textContent=data.message;$('trackerSummary').textContent='Nothing frozen yet.';return;}
+      const select=$('trackerRun');if([...select.options].map(option=>option.value).join()!==data.runs.join()){select.replaceChildren(...data.runs.map(run=>{const option=text('option',`Frozen ${runDay(run)}`);option.value=run;return option;}));}select.value=data.run_id;
+      $('trackerSummary').textContent=`Run ${data.run_id} · ${data.groups.map(group=>group.label).join(' · ')}`;
+      const status=$('trackerStatus');status.replaceChildren();
+      if(trackerBusy&&!data.has_prices)status.append(text('span','Fetching prices from Yahoo Finance…'));
+      else if(!data.has_prices)status.append(text('span','No prices yet. Refresh prices to fetch them from Yahoo Finance.'));
+      else{const fetched=new Date(data.fetched_at),time=fetched.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});if(data.intraday)status.append(text('span','Live','live'),text('span',` · today's prices so far, fetched at ${time}, delayed about 15 minutes`));else status.append(text('span',`Closing prices for ${date(data.market_date+'T12:00:00')} · fetched ${date(data.fetched_at)} at ${time}`));if(trackerBusy)status.append(text('span',' · refreshing…'));}
+      if(data.error)status.append(text('span',` · ${data.error}`,'negative'));
+      if(data.failed.length&&data.has_prices)status.append(text('span',` · no new prices for ${data.failed.join(', ')}`));
+      $('trackerAuto').classList.toggle('active',trackerAuto());$('trackerAuto').textContent=trackerAuto()?'Auto-refresh on':'Auto-refresh off';
+      for(const [key,block] of Object.entries(trackerBlocks)){const group=data.groups.find(item=>item.key===key);block.hidden=!group;if(group)renderTrackerGroup(group,block._parts,data);}}
+    function renderTrackerGroup(group,parts,data){
+      const summary=group.summary,refs=group.references,canada=refs['XIU.TO']!=null;
+      parts.title.textContent=group.label;
+      parts.meta.textContent=`${group.model_version} · frozen at the close on ${date(group.as_of+'T12:00:00')} · ${number(group.trading_days)} trading day${group.trading_days===1?'':'s'} since · ${group.next_result?`first official result (${group.next_result.horizon} against the benchmark) on ${date(group.next_result.date+'T12:00:00')}`:'every horizon is due'} · the test is judged at 6M`;
+      const toned=(stat,value)=>{stat.querySelector('strong').className=signClass(value);return stat;},list=items=>items.map(item=>`${item.ticker} ${pctText(item.return_percent)}`).join(' · ');
+      parts.stats.replaceChildren(
+        toned(marketStat('Average since frozen',pctText(summary.mean_return),`median ${pctText(summary.median_return)} · SPY ${pctText(refs.SPY)} · IWM ${pctText(refs.IWM)}${canada?` · TSX 60 ${pctText(refs['XIU.TO'])}`:''}`),summary.mean_return),
+        toned(marketStat('Against benchmark',ptsText(summary.mean_excess),`median ${ptsText(summary.median_excess)} · each name against ${canada?'SPY or the TSX 60':'SPY'}`),summary.mean_excess),
+        marketStat('Beating benchmark',summary.with_benchmark?`${summary.beating_benchmark} of ${summary.with_benchmark}`:'—',`${summary.up} of ${summary.measured} up since frozen`),
+        marketStat('Best so far',summary.best.length?list(summary.best.slice(0,1)):'—',list(summary.best.slice(1))),
+        marketStat('Worst so far',summary.worst.length?list(summary.worst.slice(0,1)):'—',list(summary.worst.slice(1))));
+      if(summary.missing.length||summary.stopped.length)parts.stats.append(marketStat('Needs a look',`${summary.missing.length+summary.stopped.length}`,[summary.missing.length?`no price: ${summary.missing.join(', ')}`:'',summary.stopped.length?`prices stopped: ${summary.stopped.join(', ')}`:''].filter(Boolean).join(' · ')));
+      parts.verdicts.replaceChildren();
+      if(group.verdicts.length){const rows=group.verdicts.map(item=>{const tr=document.createElement('tr');for(const [value,tone] of [[item.label,null],[`${item.measured} of ${item.names}`,null],[pctText(item.mean_return),item.mean_return],[pctText(item.median_return),item.median_return],[ptsText(item.mean_excess),item.mean_excess],[item.with_benchmark?`${item.beating_benchmark} of ${item.with_benchmark}`:'—',null]])tr.append(text('td',value,tone==null?'':signClass(tone)));return tr;});
+        const table=node('table','mini-table',node('thead','',node('tr','',...['Verdict','Priced','Average','Median','Vs benchmark','Beating'].map(label=>text('th',label)))),node('tbody','',...rows));
+        parts.verdicts.append(node('h3','','Since frozen by AI verdict'),text('div','A preview of the AI review veto test, which asks whether Avoid names trail the rest. It is judged at 6M over 12 cohorts; a few weeks of one cohort cannot answer it.','subtle'),node('div','table-wrap',table));}
+      drawTrackerChart(group,parts,data);
+      const body=parts.body;body.replaceChildren();const selected=trackerSelected[group.key];
+      for(const row of group.rows){const tr=document.createElement('tr');tr.dataset.ticker=row.ticker;if(row.ticker===selected)tr.classList.add('selected');
+        const ticker=document.createElement('td'),open=document.createElement('span');open.className='open-link';open.dataset.open='1';open.title='Open the company page';ticker.className='ticker';ticker.append(document.createTextNode(row.ticker),open);
+        tr.append(text('td',row.position??'—'),ticker,text('td',row.company_name));
+        if(parts.withVerdict){const cell=document.createElement('td');if(row.state){const link=document.createElement('a');link.href=`#ai-review/${encodeURIComponent(row.ticker)}`;link.title='Open the AI review';link.append(reviewState(row.state));cell.append(link);}else{cell.textContent='—';cell.title='No AI review for this run';}tr.append(cell);}
+        const spark=document.createElement('td');spark.append(trackerSpark(row.path));tr.append(spark);
+        const latest=text('td',number(row.last_close));if(row.last_date)latest.title=`Last price ${row.last_date}`;if(row.status==='stopped'){latest.append(document.createTextNode(' '),chip(`stopped ${row.last_date}`,'gate'));}
+        const result=row.return_percent==null?text('td',row.status==='no_entry_price'?'no freeze price':'no price','subtle'):text('td',pctText(row.return_percent),signClass(row.return_percent));
+        tr.append(text('td',number(row.entry_close)),latest,text('td',pctText(row.day_change_percent),signClass(row.day_change_percent)),result,text('td',row.benchmark),text('td',ptsText(row.excess_percent),signClass(row.excess_percent)));
+        body.append(tr);}
+      refreshTable(body.id);}
+    function trackerSpark(path){const holder=document.createElement('span');holder.className='spark';if(!path||path.length<2){holder.textContent='—';return holder;}
+      const values=path.map(point=>point.value),low=Math.min(0,...values),high=Math.max(0,...values),span=high-low||1,last=values.at(-1),y=value=>(20-(value-low)/span*18).toFixed(1);
+      const svg=svgElement('svg',{viewBox:'0 0 76 22',width:76,height:22,'aria-hidden':'true'});svg.append(svgElement('line',{x1:1,x2:75,y1:y(0),y2:y(0),stroke:'#49616a','stroke-dasharray':'2 2'}),svgElement('polyline',{points:values.map((value,index)=>`${(1+index/(values.length-1)*74).toFixed(1)},${y(value)}`).join(' '),fill:'none',stroke:last>=0?'var(--green)':'var(--rust)','stroke-width':1.5,'stroke-linejoin':'round','stroke-linecap':'round'}));
+      holder.append(svg);holder.dataset.tip=`Since ${path[0].date}: ${pctText(last)}`;return holder;}
+    function drawTrackerChart(group,parts,data){
+      const {svg,legend}=parts,selected=group.rows.find(row=>row.ticker===trackerSelected[group.key]);svg.replaceChildren();legend.replaceChildren();
+      let lines;
+      if(selected){lines=[{label:selected.ticker,color:TRACKER_COLORS.cohort,points:selected.path,width:3},{label:selected.benchmark,color:TRACKER_COLORS[selected.benchmark]||'#f4bd50',points:group.benchmark_paths[selected.benchmark]||[],width:2}];parts.chartTitle.textContent=`${selected.ticker} · ${selected.company_name??''} since frozen, against ${data.benchmark_labels[selected.benchmark]||selected.benchmark}`;parts.back.hidden=false;}
+      else{lines=[{label:'Cohort, equal weight',color:TRACKER_COLORS.cohort,points:group.cohort_path,width:3},...['SPY','IWM'].map(ticker=>({label:ticker,color:TRACKER_COLORS[ticker],points:group.benchmark_paths[ticker]||[],width:2}))];parts.chartTitle.textContent='The whole list bought in equal amounts at the freeze-date close and held, against the market · click a row to chart one name';parts.back.hidden=true;}
+      lines=lines.filter(line=>line.points.length>=2);
+      if(!lines.length){svg.append(textSvg(data.has_prices?'Not enough prices since the freeze to draw yet.':'Refresh prices to draw this chart.',52,140,'start'));return;}
+      const dates=[...new Set(lines.flatMap(line=>line.points.map(point=>point.date)))].sort(),start=Date.parse(dates[0]),end=Date.parse(dates.at(-1)),values=[0,...lines.flatMap(line=>line.points.map(point=>point.value))],min=Math.min(...values),max=Math.max(...values),pad=(max-min||1)*.1,low=min-pad,span=max-min+pad*2;
+      const x=day=>52+(Date.parse(day)-start)/Math.max(1,end-start)*720,y=value=>240-(value-low)/span*215;
+      for(const value of [min,(min+max)/2,max]){svg.append(svgElement('line',{x1:52,x2:772,y1:y(value),y2:y(value),stroke:'#1d343d'}),textSvg(`${value>=0?'+':''}${one(value)}%`,45,y(value)+4,'end'));}
+      svg.append(svgElement('line',{x1:52,x2:772,y1:y(0),y2:y(0),stroke:'#49616a','stroke-dasharray':'4 4'}));
+      for(const line of lines){svg.append(svgElement('polyline',{points:line.points.map(point=>`${x(point.date).toFixed(1)},${y(point.value).toFixed(1)}`).join(' '),fill:'none',stroke:line.color,'stroke-width':line.width,'vector-effect':'non-scaling-stroke','stroke-linejoin':'round'}));const label=document.createElement('span'),swatch=document.createElement('i');swatch.style.background=line.color;label.append(swatch,document.createTextNode(`${line.label} ${pctText(line.points.at(-1).value)}`));legend.append(label);}
+      svg.append(textSvg(date(dates[0]+'T12:00:00'),52,270,'start'),textSvg(date(dates.at(-1)+'T12:00:00'),772,270,'end'));
+      const hover=svgElement('g',{visibility:'hidden'}),vertical=svgElement('line',{y1:20,y2:245,stroke:'#849b91','stroke-dasharray':'4 4'}),box=svgElement('rect',{width:210,height:22+lines.length*20,rx:7,fill:'#0b171d',stroke:'#29434d'}),labels=[0,...lines.map((_,index)=>index+1)].map(()=>textSvg('',0,0,'start'));hover.append(vertical,box,...labels);svg.append(hover);
+      const hit=svgElement('rect',{x:52,y:16,width:720,height:232,fill:'transparent'});
+      hit.addEventListener('mousemove',event=>{const bounds=svg.getBoundingClientRect(),local=(event.clientX-bounds.left)/bounds.width*800,target=start+Math.max(0,Math.min(1,(local-52)/720))*(end-start),day=dates.reduce((best,item)=>Math.abs(Date.parse(item)-target)<Math.abs(Date.parse(best)-target)?item:best),px=x(day),boxX=px>560?px-220:px+10;
+        vertical.setAttribute('x1',px);vertical.setAttribute('x2',px);box.setAttribute('x',boxX);box.setAttribute('y',24);
+        const rows=[date(day+'T12:00:00'),...lines.map(line=>{const point=[...line.points].reverse().find(item=>item.date<=day);return `${line.label} ${point?pctText(point.value):'—'}`;})];
+        labels.forEach((label,index)=>{label.setAttribute('x',boxX+11);label.setAttribute('y',43+index*20);label.textContent=rows[index]??'';});hover.setAttribute('visibility','visible');});
+      hit.addEventListener('mouseleave',()=>hover.setAttribute('visibility','hidden'));svg.append(hit);}
+    function trackerDownload(){if(!trackerData?.available)return;const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([trackerData.tradingview+'\n'],{type:'text/plain'}));link.download=`since-frozen-${trackerData.run_id.slice(0,8)}-tradingview.txt`;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(link.href),1000);notify('Saved. In TradingView, open the watchlist menu and choose Import list');}
+    async function trackerCopy(){if(!trackerData?.available)return;try{await navigator.clipboard.writeText(trackerData.yahoo_tickers);notify(`Copied ${number(trackerData.yahoo_tickers.split(',').length)} tickers`);}catch(error){notify('The browser blocked the clipboard');}}
     async function loadEvidence(){
       const data=await api('/api/evidence?'+new URLSearchParams({run_id:$('runSelect').value}));
       $('evidenceUnavailable').hidden=data.available;$('evidenceContent').hidden=!data.available;
@@ -945,6 +1058,13 @@
     $('aiReviewMismatch').addEventListener('click',()=>{aiReviewFilter.mismatches=!aiReviewFilter.mismatches;renderAiReviewList();});$('aiReviewDeals').addEventListener('click',()=>{aiReviewFilter.deals=!aiReviewFilter.deals;renderAiReviewList();});$('aiReviewSearch').addEventListener('input',renderAiReviewList);
     for(const id of ['aiReviewRows','aiReviewProblems'])$(id).addEventListener('click',event=>{const row=event.target.closest('tr[data-ticker]');if(row)location.hash=`#ai-review/${encodeURIComponent(row.dataset.ticker)}`;});
     $('largeCapRows').addEventListener('click',event=>{const row=event.target.closest('tr[data-ticker]');if(row)openCompany(row);});
+    trackerBlocks={screen:trackerGroupBlock('screen',true),large_cap:trackerGroupBlock('large_cap',false)};
+    $('trackerRefresh').addEventListener('click',()=>loadTracker(true).catch(error=>notify(error.message)));
+    $('trackerRun').addEventListener('change',()=>{for(const key of Object.keys(trackerSelected))trackerSelected[key]=null;loadTracker().catch(error=>notify(error.message));});
+    $('trackerAuto').addEventListener('click',()=>{writeStore('de.tracker.auto',!trackerAuto());if(trackerData)renderTracker();showTracker();});
+    $('trackerTradingView').addEventListener('click',trackerDownload);$('trackerCopy').addEventListener('click',trackerCopy);
+    // While the tab is open and visible, prices older than 15 minutes are refreshed.
+    setInterval(()=>{if(currentView==='tracker'&&document.visibilityState==='visible'&&trackerAuto()&&trackerData?.available&&!trackerBusy&&trackerAge(trackerData)>TRACKER_REFRESH_MS)loadTracker(true).catch(error=>notify(error.message));},60000);
     for(const id of ['todayNew','todayGone','todayWatch'])$(id).addEventListener('click',event=>{const row=event.target.closest('[data-ticker]');if(row)openCompany(row);});
     $('companyPrev').addEventListener('click',()=>stepCompany(-1));$('companyNext').addEventListener('click',()=>stepCompany(1));$('companyTrack').addEventListener('click',()=>addToWatchlist(companyTicker).catch(error=>notify(error.message)));
     $('runSelect').addEventListener('change',()=>{loadToday().catch(error=>notify(error.message));if(currentView==='company')renderCompany(companyTicker);});

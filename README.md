@@ -402,6 +402,26 @@ EDGAR, the bear case and open questions. The research screen's verdict chips
 open that page. Reviewer prose shows field names as words; quotes are left
 word for word.
 
+The dashboard's **Since frozen** tab shows how the top of each frozen cohort
+has moved since its freeze, between the monthly results. It tracks the
+AI-reviewed names of the v3 screen (the frozen top 25 for runs without
+reviews) and the large-cap top 25. Each name is measured from its adjusted
+close on or before the freeze date against SPY, or XIU.TO for Canadian
+listings, as the forward tests measure it, so the figures preview the
+official results due on the dates shown. The tab shows each cohort's average
+and median against SPY and IWM, an equal-weight line since the freeze, the
+split by AI verdict, and per name the freeze price, latest price, today's move
+and the return against its benchmark; clicking a row charts that name. Prices
+come from Yahoo Finance's free daily data, fetched only while the tab is open
+(every 15 minutes when auto-refresh is on, or with **Refresh prices**); during
+market hours the latest price is today's so far, delayed about 15 minutes.
+They are stored in `data/cache/tracker/`, apart from the history database,
+which stays read-only. **TradingView list** downloads the names as a
+TradingView watchlist file (sections by AI verdict, then the benchmarks;
+import it from the watchlist menu with *Import list*), and **Copy tickers**
+copies them for pasting into Yahoo Finance or a broker. The tab is context
+only: nothing on it changes a cohort, a score or a rule.
+
 Canadian names with no SEC registrant get a `not_reviewed` review written by
 code, since SEDAR+ may not be read automatically. A name that fails (for
 example a network error) is reported and retried by the next run of the

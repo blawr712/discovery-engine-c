@@ -490,6 +490,11 @@
   name in screen order, data-check disagreements grouped by figure, and a
   readable page per company. Reviews not frozen yet are shown, read only and
   labelled not frozen; the screen's verdict chips open the company's page
+- Added the dashboard's Since frozen tab: the AI-reviewed top of the v3 screen
+  and the large-cap top 25, measured daily from each name's freeze-date close
+  against its benchmark, with SPY and IWM, an equal-weight line, the split by
+  AI verdict, auto-refresh from Yahoo's free daily data while the tab is open,
+  and a TradingView watchlist export
 
 ## v0.3.0 Intelligence — 2026-08-09
 

@@ -175,7 +175,14 @@ builds the dashboard's AI review tab (`/api/ai-review`, `/api/ai-review/TICKER`)
 from the frozen artifact, or, before freezing, from `check_reviews` over the
 prepared folder, labelled not frozen; it never writes. Packets and peer tables
 are used only when their hash matches the one recorded for the review, and the
-store caches each run's set until its files change. For each
+store caches each run's set until its files change. `src/tracker.py` builds
+the dashboard's Since frozen tab (`/api/tracker`, `POST /api/tracker/refresh`):
+it reads a run's frozen research and large-cap baselines (and the AI review
+set, when there is one), fetches daily closes since the freeze from Yahoo on
+request into `data/cache/tracker/RUN_ID.json`, and measures each name from the
+close on or before the freeze date against its frozen benchmark, the
+resolution's own rule. A failed fetch keeps the stored series. It never writes
+to a baseline, a resolution or the history database. For each
 resolved horizon it also measures every frozen score in `compared_scores`:
 its rank correlation with realized excess returns and its quintile ladder on
 the names it scored, and a head-to-head on the names all of them scored, so a
