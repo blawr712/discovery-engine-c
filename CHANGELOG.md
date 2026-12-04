@@ -495,6 +495,11 @@
   against its benchmark, with SPY and IWM, an equal-weight line, the split by
   AI verdict, auto-refresh from Yahoo's free daily data while the tab is open,
   and a TradingView watchlist export
+- Added a chart view to the Since frozen tab: candles, volume and 50/200-day
+  averages from 5 days of 5-minute bars to 5 years of weekly bars, the freeze
+  date and freeze-date close marked, the benchmark rebased to the freeze, the
+  AI verdict and screen numbers beside it, and arrow-key stepping through the
+  tracked names; drawn with TradingView's Lightweight Charts, vendored
 
 ## v0.3.0 Intelligence — 2026-08-09
 

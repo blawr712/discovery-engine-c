@@ -56,6 +56,7 @@ class DashboardStore:
         ai_review_directory: Path | None = None,
         tracker_directory: Path | None = None,
         price_fetcher=None,
+        bar_fetcher=None,
     ):
         self.database_path = Path(database_path)
         self.note_store = CompanyNoteStore(
@@ -81,6 +82,10 @@ class DashboardStore:
         self.price_fetcher = price_fetcher
         self._tracker_lock = threading.Lock()
         self._cohort_cache: dict[str, tuple] = {}
+        # The chart view's bars live in memory only, reused for a few minutes.
+        self.bar_fetcher = bar_fetcher
+        self._bar_lock = threading.Lock()
+        self._bar_cache: dict[tuple, tuple] = {}
 
     def overview(self) -> dict:
         with closing(connect_history_read_only(self.database_path)) as connection:
@@ -674,6 +679,54 @@ class DashboardStore:
                     tracker.refresh_prices(self.tracker_directory, cohort, fetch=self.price_fetcher)
         return self.tracker(run_id)
 
+    def tracker_chart(self, ticker: str, run_id: str | None = None, range_key: str | None = None) -> dict:
+        """One tracked name as a candle chart, with its screen figures and AI verdict."""
+        from src import ai_review_view, tracker
+
+        cohort, _ = self._tracker_cohort(run_id)
+        if cohort is None:
+            return {"available": False, "message": "No frozen cohort yet."}
+        prices = tracker.load_prices(self.tracker_directory, cohort["run_id"])
+        view = tracker.chart_view(cohort, prices, ticker, range_key, fetch_bars=self._cached_bars)
+        if view is None:
+            return {
+                "available": False,
+                "message": f"{str(ticker).strip().upper()} is not tracked in the cohort frozen with run {cohort['run_id']}.",
+            }
+        row = self._queue_rows(cohort["run_id"]).get(view["ticker"]) or {}
+        view["screen"] = {
+            "research_rank": row.get("research_rank"),
+            "score_v3": row.get("score_v3"),
+            "v3_quintile": row.get("v3_quintile"),
+            "screen_status": row.get("screen_status"),
+            "market_cap": row.get("pit_market_cap", row.get("market_cap")),
+            "figures": [
+                {"field": field, "label": ai_review_view.field_label(field), "kind": ai_review_view.field_kind(field),
+                 "value": row.get(field)}
+                for field in ai_review_view.SCREEN_FIELDS if field in row
+            ],
+        } if row else None
+        return {"available": True, **view}
+
+    def _cached_bars(self, ticker: str, start, interval: str) -> list[dict]:
+        """Bars from the fetcher, reused for a few minutes; an empty answer is not kept."""
+        import time
+        from src import tracker
+
+        minutes = tracker.CHART_CACHE_MINUTES["intraday" if interval in tracker.INTRADAY_INTERVALS else "daily"]
+        key = (ticker, start.isoformat(), interval)
+        with self._bar_lock:
+            now = time.monotonic()
+            for stale in [item for item, (stamp, _) in self._bar_cache.items() if now - stamp > minutes * 60]:
+                del self._bar_cache[stale]
+            cached = self._bar_cache.get(key)
+            if cached:
+                return cached[1]
+            bars = (self.bar_fetcher or tracker.yahoo_bars)(ticker, start, interval) or []
+            if bars:
+                self._bar_cache[key] = (now, bars)
+            return bars
+
     def _queue_rows(self, run_id: str) -> dict[str, dict]:
         document = self._export_document("research_queue", run_id, required=False) or {}
         return {str(row.get("ticker")): row for row in document.get("queue", [])}
@@ -979,13 +1032,14 @@ def create_dashboard_server(
     ai_review_directory: Path | None = None,
     tracker_directory: Path | None = None,
     price_fetcher=None,
+    bar_fetcher=None,
 ) -> ThreadingHTTPServer:
     """Create a loopback-only dashboard server without starting its loop."""
     if isinstance(port, bool) or not isinstance(port, int) or not 0 <= port <= 65535:
         raise ValueError("dashboard port must be between 0 and 65535")
     store = DashboardStore(
         database_path, watchlist_path, moonshot_directory, ai_review_directory=ai_review_directory,
-        tracker_directory=tracker_directory, price_fetcher=price_fetcher,
+        tracker_directory=tracker_directory, price_fetcher=price_fetcher, bar_fetcher=bar_fetcher,
     )
     store.overview()
     html = DASHBOARD_HTML.read_bytes()
@@ -994,6 +1048,8 @@ def create_dashboard_server(
         path.name: path.read_bytes()
         for path in sorted((DASHBOARD_HTML.parent / "fonts").glob("*.woff2"))
     }
+    # So does the chart library (TradingView Lightweight Charts, Apache 2.0).
+    scripts = {"lightweight-charts.js": (DASHBOARD_HTML.parent / "vendor" / "lightweight-charts.standalone.production.js").read_bytes()}
 
     class DashboardHandler(BaseHTTPRequestHandler):
         def do_GET(self):  # noqa: N802 - required by BaseHTTPRequestHandler
@@ -1008,6 +1064,12 @@ def create_dashboard_server(
                         self._json(404, {"error": "not_found"})
                     else:
                         self._send(200, font, "font/woff2")
+                elif parsed.path.startswith("/assets/vendor/"):
+                    script = scripts.get(parsed.path.removeprefix("/assets/vendor/"))
+                    if script is None:
+                        self._json(404, {"error": "not_found"})
+                    else:
+                        self._send(200, script, "text/javascript; charset=utf-8")
                 elif parsed.path.startswith("/ai-review/"):
                     page = store.ai_review_report(unquote(parsed.path.removeprefix("/ai-review/")))
                     if page is None:
@@ -1055,6 +1117,10 @@ def create_dashboard_server(
                 elif parsed.path.startswith("/api/ai-review/"):
                     ticker = unquote(parsed.path.removeprefix("/api/ai-review/"))
                     self._json(200, store.ai_review_name(ticker, run_id=_one(query, "run_id")))
+                elif parsed.path == "/api/tracker/chart":
+                    self._json(200, store.tracker_chart(
+                        _one(query, "ticker", ""), run_id=_one(query, "run_id"), range_key=_one(query, "range"),
+                    ))
                 elif parsed.path == "/api/tracker":
                     self._json(200, store.tracker(run_id=_one(query, "run_id")))
                 elif parsed.path == "/api/large-caps":
@@ -1193,7 +1259,7 @@ def run_dashboard(
     )
     print(f"Discovery Engine dashboard: http://127.0.0.1:{port}")
     print("Indexed history is read-only; watchlist edits stay local. The Since frozen tab fetches")
-    print("prices from Yahoo Finance only while it is open. Press Ctrl+C to stop.")
+    print("prices from Yahoo Finance only while it or its chart view is open. Press Ctrl+C to stop.")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

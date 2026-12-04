@@ -15,6 +15,10 @@ nothing here may change a cohort, a score or a rule.
 
 During market hours the latest price is today's bar so far, typically
 delayed about 15 minutes.
+
+The chart view (``chart_view``) draws one tracked name as candles over a
+chosen range, with its benchmark rebased to the freeze-date close. Its bars
+are fetched on request and never stored.
 """
 
 from __future__ import annotations
@@ -28,6 +32,7 @@ from pathlib import Path
 import statistics
 import tempfile
 from typing import Callable
+from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
 TRACKER_VERSION = "tracker-v1"
@@ -72,6 +77,30 @@ TRADINGVIEW_BENCHMARKS = {"SPY": "AMEX:SPY", "IWM": "AMEX:IWM", CANADIAN_BENCHMA
 
 Closes = list[tuple[str, float]]
 Fetcher = Callable[[list[str], date], dict[str, Closes]]
+
+# The chart view's ranges: (Yahoo bar interval, calendar days shown, label).
+# Yahoo keeps 5- and 30-minute bars for about 60 days, so intraday ranges stay
+# short. "frozen" spans the freeze with context either side.
+CHART_RANGES = {
+    "5d": ("5m", 7, "5 days"),
+    "1mo": ("30m", 31, "1 month"),
+    "frozen": ("1d", 183, "Since frozen"),
+    "1y": ("1d", 366, "1 year"),
+    "5y": ("1wk", 1827, "5 years"),
+}
+DEFAULT_CHART_RANGE = "frozen"
+INTRADAY_INTERVALS = ("5m", "30m")
+# "Since frozen" starts this many days before the freeze, and shows at least
+# its usual 183 days.
+FROZEN_CONTEXT_DAYS = 60
+# Moving averages on daily bars; enough history before the range is fetched
+# that the 200-day line runs from the first bar shown.
+AVERAGE_WINDOWS = (50, 200)
+AVERAGE_WARMUP_DAYS = 300
+# Bars are reused for this long before Yahoo is asked again.
+CHART_CACHE_MINUTES = {"intraday": 5, "daily": 15}
+Bar = dict
+BarFetcher = Callable[[str, date, str], list[Bar]]
 
 
 # ---------------------------------------------------------------- cohorts
@@ -170,6 +199,7 @@ def _name(row: dict, item: dict, exchanges: dict[str, str], position, state: str
         "benchmark": str(row.get("benchmark") or default_benchmark(ticker)),
         "exchange": exchanges.get(ticker),
         "state": state,
+        "deciding_reason": item.get("deciding_reason") if state else None,
     }
 
 
@@ -495,6 +525,206 @@ def _intraday(prices: dict | None, market_last: str | None) -> bool:
         return False
     fetched = datetime.fromisoformat(prices["fetched_at"]).astimezone(NEW_YORK)
     return fetched.date().isoformat() == market_last and (fetched.hour, fetched.minute) < (16, 0)
+
+
+# ---------------------------------------------------------------- chart
+
+def chart_view(
+    cohort: dict,
+    prices: dict | None,
+    ticker: str,
+    range_key: str | None,
+    fetch_bars: BarFetcher | None = None,
+    now: datetime | None = None,
+) -> dict | None:
+    """One tracked name as candles, with its benchmark, averages and freeze.
+
+    The benchmark is drawn as a line rebased to the name's own close at the
+    freeze (or at the first bar, for a range that does not reach the freeze),
+    so the gap between the candles and the line is the name's return against
+    its benchmark since that point. Viewing only: nothing here is stored or
+    feeds a forward test.
+    """
+    now = now or datetime.now(timezone.utc)
+    fetch_bars = fetch_bars or yahoo_bars
+    wanted = str(ticker).strip().upper()
+    view = build_view(cohort, prices, now)
+    group = row = None
+    for candidate in view["groups"]:
+        row = next((item for item in candidate["rows"] if item["ticker"].upper() == wanted), None)
+        if row:
+            group = candidate
+            break
+    if row is None:
+        return None
+    key = range_key if range_key in CHART_RANGES else DEFAULT_CHART_RANGE
+    interval, span, _ = CHART_RANGES[key]
+    intraday = interval in INTRADAY_INTERVALS
+    today = now.astimezone(NEW_YORK).date()
+    freeze = date.fromisoformat(group["as_of"])
+    start = today - timedelta(days=span)
+    if key == DEFAULT_CHART_RANGE:
+        start = min(start, freeze - timedelta(days=FROZEN_CONTEXT_DAYS))
+    fetch_start = start - timedelta(days=AVERAGE_WARMUP_DAYS) if interval == "1d" else start
+
+    bars = _clean_bars(fetch_bars(row["ticker"], fetch_start, interval))
+    benchmark = _clean_bars(fetch_bars(row["benchmark"], fetch_start, interval)) if row["benchmark"] != row["ticker"] else bars
+    averages = []
+    if interval == "1d":
+        for window in AVERAGE_WINDOWS:
+            points = _moving_average(bars, window)
+            averages.append({"label": f"{window}-day average", "window": window,
+                             "points": [point for point in points if point["time"] >= start.isoformat()]})
+        bars = [bar for bar in bars if bar["time"] >= start.isoformat()]
+        benchmark = [bar for bar in benchmark if bar["time"] >= start.isoformat()]
+
+    freeze_time = None
+    if not intraday and bars:
+        before = [bar for bar in bars if bar["time"] <= freeze.isoformat()]
+        # A freeze before the first bar shown, or long before the bar found, is out of range.
+        if before and (freeze - date.fromisoformat(before[-1]["time"])).days <= (ENTRY_TOLERANCE_DAYS if interval == "1d" else 7):
+            freeze_time = before[-1]["time"]
+    rebase_time = freeze_time or (bars[0]["time"] if bars else None)
+    line = _rebased(bars, benchmark, rebase_time)
+    error = None
+    if not bars:
+        error = f"Yahoo Finance returned no {CHART_RANGES[key][2].lower()} bars for {row['ticker']}; try another range or refresh."
+    elif not benchmark:
+        error = f"Yahoo Finance returned no bars for the benchmark {row['benchmark']}, so it is not drawn."
+    return {
+        "run_id": cohort["run_id"],
+        "ticker": row["ticker"],
+        "company_name": row.get("company_name"),
+        "sector": row.get("sector"),
+        "exchange": row.get("exchange"),
+        "tradingview": row.get("tradingview"),
+        # Pages to open in the browser by choice; the dashboard page itself names no web address.
+        "links": {
+            "tradingview": f"https://www.tradingview.com/chart/?symbol={quote(row.get('tradingview') or row['ticker'], safe='')}",
+            "yahoo": f"https://finance.yahoo.com/quote/{quote(row['ticker'], safe='')}",
+        },
+        "benchmark": row["benchmark"],
+        "benchmark_label": BENCHMARK_LABELS.get(row["benchmark"], row["benchmark"]),
+        "group": {key_: group[key_] for key_ in ("key", "label", "model_version", "as_of", "results_due", "next_result", "trading_days")},
+        "row": {key_: value for key_, value in row.items() if key_ != "path"},
+        "list": [
+            {
+                "key": item["key"],
+                "label": item["label"],
+                "names": [
+                    {field: name.get(field) for field in ("ticker", "company_name", "position", "state", "status", "return_percent", "excess_percent")}
+                    for name in item["rows"]
+                ],
+            }
+            for item in view["groups"]
+        ],
+        "prices_fetched_at": view["fetched_at"],
+        "prices_refresh_due": view["refresh_due"],
+        "range": key,
+        "ranges": [{"key": name, "label": label} for name, (_, _, label) in CHART_RANGES.items()],
+        "interval": interval,
+        "intraday": intraday,
+        "bars": bars,
+        "benchmark_line": line,
+        "rebase": {"time": rebase_time, "basis": "freeze" if freeze_time else "range_start"},
+        "averages": averages,
+        "freeze_time": freeze_time,
+        "fetched_at": now.isoformat(),
+        "cache_minutes": CHART_CACHE_MINUTES["intraday" if intraday else "daily"],
+        "error": error,
+    }
+
+
+def yahoo_bars(ticker: str, start: date, interval: str) -> list[Bar]:
+    """Adjusted bars from Yahoo for one ticker; an empty list when it fails.
+
+    Daily and weekly bars are keyed by date. Intraday bars are keyed by the
+    exchange's local wall-clock time written as if it were UTC, which is how
+    the chart library shows local market hours without a time-zone setting.
+    """
+    import calendar
+    import yfinance as yf
+
+    try:
+        frame = yf.Ticker(ticker).history(start=start.isoformat(), interval=interval, auto_adjust=True)
+    except Exception:  # noqa: BLE001 - the provider raises many kinds; the view reports an empty chart
+        return []
+    if frame is None or frame.empty:
+        return []
+    bars = []
+    intraday = interval in INTRADAY_INTERVALS
+    for index, values in frame.iterrows():
+        moment = index.to_pydatetime()
+        stamp = calendar.timegm(moment.replace(tzinfo=None).timetuple()) if intraday else moment.date().isoformat()
+        bars.append({
+            "time": stamp,
+            "open": values.get("Open"), "high": values.get("High"), "low": values.get("Low"),
+            "close": values.get("Close"), "volume": values.get("Volume"),
+        })
+    return bars
+
+
+def _clean_bars(bars) -> list[Bar]:
+    """Bars with positive prices, one per time, in time order."""
+    cleaned = {}
+    for bar in bars or []:
+        try:
+            values = {field: float(bar[field]) for field in ("open", "high", "low", "close")}
+        except (TypeError, ValueError, KeyError):
+            continue
+        if not all(value > 0 and value == value for value in values.values()):
+            continue
+        time = bar.get("time")
+        if isinstance(time, str):
+            try:
+                date.fromisoformat(time[:10])
+            except ValueError:
+                continue
+            time = time[:10]
+        elif not isinstance(time, int):
+            continue
+        try:
+            volume = float(bar.get("volume") or 0)
+        except (TypeError, ValueError):
+            volume = 0.0
+        values = {field: round(value, 6) for field, value in values.items()}
+        values["high"] = max(values.values())
+        values["low"] = min(values["open"], values["close"], values["low"])
+        cleaned[time] = {"time": time, **values, "volume": volume if volume == volume and volume > 0 else 0.0}
+    return [cleaned[time] for time in sorted(cleaned)]
+
+
+def _moving_average(bars: list[Bar], window: int) -> list[dict]:
+    points, total = [], 0.0
+    for index, bar in enumerate(bars):
+        total += bar["close"]
+        if index >= window:
+            total -= bars[index - window]["close"]
+        if index >= window - 1:
+            points.append({"time": bar["time"], "value": round(total / window, 6)})
+    return points
+
+
+def _rebased(bars: list[Bar], benchmark: list[Bar], rebase_time) -> list[dict]:
+    """The benchmark scaled to start at the name's close at ``rebase_time``."""
+    if not bars or not benchmark or rebase_time is None:
+        return []
+    times = [bar["time"] for bar in benchmark]
+
+    def close_at(time):
+        index = bisect_right(times, time) - 1
+        return benchmark[index]["close"] if index >= 0 else None
+
+    own = next((bar["close"] for bar in bars if bar["time"] == rebase_time), None)
+    base = close_at(rebase_time)
+    if own is None or base is None:
+        return []
+    line = []
+    for bar in bars:
+        value = close_at(bar["time"])
+        if value is not None:
+            line.append({"time": bar["time"], "value": round(own * value / base, 6)})
+    return line
 
 
 # ---------------------------------------------------------------- export

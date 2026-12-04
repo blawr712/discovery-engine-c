@@ -182,7 +182,12 @@ set, when there is one), fetches daily closes since the freeze from Yahoo on
 request into `data/cache/tracker/RUN_ID.json`, and measures each name from the
 close on or before the freeze date against its frozen benchmark, the
 resolution's own rule. A failed fetch keeps the stored series. It never writes
-to a baseline, a resolution or the history database. For each
+to a baseline, a resolution or the history database. Its chart view
+(`/api/tracker/chart`) fetches one name's and its benchmark's bars for a range,
+keeps them in the dashboard store's memory for a few minutes, and returns the
+candles, the 50- and 200-day averages, the benchmark rebased to the name's
+freeze-date close, and the freeze bar; the page draws them with the vendored
+Lightweight Charts library served at `/assets/vendor/lightweight-charts.js`. For each
 resolved horizon it also measures every frozen score in `compared_scores`:
 its rank correlation with realized excess returns and its quintile ladder on
 the names it scored, and a head-to-head on the names all of them scored, so a

@@ -1,6 +1,6 @@
 """The since-frozen tracker: frozen cohorts measured from the freeze-date close."""
 
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 import json
 from pathlib import Path
 import tempfile
@@ -80,6 +80,35 @@ REVIEWS = [
 ]
 
 NOW = datetime(2026, 11, 26, 3, 0, tzinfo=timezone.utc)
+
+
+def _daily(base, step, first=date(2025, 1, 1), last=date(2026, 11, 25)):
+    """Weekday bars rising by ``step`` a day, so averages and rebasing are easy to check."""
+    bars, day, close = [], first, base
+    while day <= last:
+        if day.weekday() < 5:
+            bars.append({"time": day.isoformat(), "open": close, "high": close + 1, "low": close - 0.5,
+                         "close": close, "volume": 1000})
+            close = round(close + step, 6)
+        day += timedelta(days=1)
+    return bars
+
+
+DAILY_BARS = {"AAA": _daily(10.0, 0.01), "SPY": _daily(100.0, 0.05), "BIG": _daily(200.0, 0.1)}
+INTRADAY_BARS = {
+    ticker: [{"time": 1795771800 + 300 * index, "open": base, "high": base + 0.2, "low": base - 0.2,
+              "close": base + index * 0.01, "volume": 10} for index in range(6)]
+    for ticker, base in (("AAA", 12.0), ("SPY", 104.0))
+}
+
+
+def fake_bars(calls=None):
+    def fetch(ticker, start, interval):
+        if calls is not None:
+            calls.append((ticker, start, interval))
+        source = DAILY_BARS if interval in ("1d", "1wk") else INTRADAY_BARS
+        return [dict(bar) for bar in source.get(ticker, [])]
+    return fetch
 
 
 class Fixture:
@@ -203,12 +232,120 @@ class TrackerTests(Fixture, unittest.TestCase):
         self.assertEqual(self.view()["yahoo_tickers"], "AAA,BBB,DR.TO,EEE,CCC,BIG")
 
 
+class ChartTests(Fixture, unittest.TestCase):
+    def chart(self, ticker="AAA", range_key=None, calls=None, fetch=None):
+        cohort = tracker.build_cohort(self.exports, RUN, REVIEWS)
+        prices = tracker.refresh_prices(self.prices, cohort, fetch=fake_fetch(), clock=lambda: NOW)
+        return tracker.chart_view(cohort, prices, ticker, range_key, fetch_bars=fetch or fake_bars(calls), now=NOW)
+
+    def test_daily_chart_marks_the_freeze_and_rebases_the_benchmark_there(self):
+        calls = []
+        view = self.chart(calls=calls)
+        self.assertEqual(view["range"], "frozen")
+        # 183 days before Nov 25 (New York) reaches further back than 60 days before the freeze.
+        start = date(2026, 5, 26)
+        self.assertEqual(calls, [("AAA", start - timedelta(days=300), "1d"), ("SPY", start - timedelta(days=300), "1d")])
+        self.assertGreaterEqual(view["bars"][0]["time"], start.isoformat())
+        self.assertEqual(view["freeze_time"], "2026-11-16")
+        self.assertEqual(view["rebase"], {"time": "2026-11-16", "basis": "freeze"})
+        bars = {bar["time"]: bar for bar in view["bars"]}
+        line = {point["time"]: point["value"] for point in view["benchmark_line"]}
+        spy = {bar["time"]: bar["close"] for bar in DAILY_BARS["SPY"]}
+        own = bars["2026-11-16"]["close"]
+        self.assertAlmostEqual(line["2026-11-16"], own)
+        self.assertAlmostEqual(line["2026-11-25"], own * spy["2026-11-25"] / spy["2026-11-16"], places=5)
+        # The averages start with the first bar shown, from history fetched before it.
+        fifty = view["averages"][0]
+        self.assertEqual(fifty["window"], 50)
+        self.assertEqual(fifty["points"][0]["time"], view["bars"][0]["time"])
+        closes = [bar["close"] for bar in DAILY_BARS["AAA"]]
+        last = closes.index(view["bars"][-1]["close"])
+        self.assertAlmostEqual(fifty["points"][-1]["value"], sum(closes[last - 49:last + 1]) / 50, places=5)
+        self.assertEqual(view["row"]["state"], "caution")
+        self.assertEqual(view["group"]["key"], "screen")
+        self.assertEqual([name["ticker"] for name in view["list"][0]["names"]], ["AAA", "BBB", "DR.TO", "EEE", "CCC"])
+        self.assertEqual(view["list"][1]["names"][0]["ticker"], "BIG")
+        self.assertNotIn("path", view["row"])
+        self.assertIsNone(view["error"])
+        self.assertEqual(view["links"]["tradingview"], "https://www.tradingview.com/chart/?symbol=NASDAQ%3AAAA")
+        self.assertEqual(self.chart(ticker="DR.TO")["links"]["yahoo"], "https://finance.yahoo.com/quote/DR.TO")
+
+    def test_intraday_chart_rebases_at_its_first_bar(self):
+        view = self.chart(range_key="5d")
+        self.assertTrue(view["intraday"])
+        self.assertEqual(view["interval"], "5m")
+        self.assertIsNone(view["freeze_time"])
+        self.assertEqual(view["rebase"]["basis"], "range_start")
+        self.assertEqual(view["averages"], [])
+        self.assertAlmostEqual(view["benchmark_line"][0]["value"], view["bars"][0]["close"])
+        self.assertEqual(view["cache_minutes"], 5)
+
+    def test_weekly_and_unknown_ranges(self):
+        weekly = self.chart(range_key="5y")
+        self.assertEqual(weekly["interval"], "1wk")
+        self.assertEqual(weekly["freeze_time"], "2026-11-16")
+        self.assertEqual(self.chart(range_key="bogus")["range"], "frozen")
+        self.assertIsNone(self.chart(ticker="NOPE"))
+        self.assertEqual(self.chart(ticker="big")["group"]["key"], "large_cap")
+
+    def test_no_bars_is_reported_not_raised(self):
+        view = self.chart(ticker="BBB")
+        self.assertEqual(view["bars"], [])
+        self.assertEqual(view["benchmark_line"], [])
+        self.assertIn("returned no", view["error"])
+        missing_benchmark = self.chart(fetch=lambda ticker, start, interval: DAILY_BARS["AAA"] if ticker == "AAA" else [])
+        self.assertTrue(missing_benchmark["bars"])
+        self.assertIn("benchmark SPY", missing_benchmark["error"])
+
+    def test_bars_are_cleaned(self):
+        cleaned = tracker._clean_bars([
+            {"time": "2026-11-17", "open": 2, "high": 1.5, "low": 1, "close": 1.8, "volume": float("nan")},
+            {"time": "2026-11-16", "open": 1, "high": 2, "low": 0.5, "close": 1.5, "volume": 5},
+            {"time": "2026-11-16", "open": 1, "high": 2, "low": 0.5, "close": 1.6, "volume": 5},
+            {"time": "2026-11-18", "open": 0, "high": 2, "low": 1, "close": 1.5},
+            {"time": "2026-11-19", "open": float("nan"), "high": 2, "low": 1, "close": 1.5},
+            {"time": "not a date", "open": 1, "high": 2, "low": 1, "close": 1.5},
+            {"time": 1.5, "open": 1, "high": 2, "low": 1, "close": 1.5},
+        ])
+        self.assertEqual([bar["time"] for bar in cleaned], ["2026-11-16", "2026-11-17"])
+        self.assertEqual(cleaned[0]["close"], 1.6)
+        # A high below the open is raised to it; a missing volume is zero.
+        self.assertEqual(cleaned[1]["high"], 2.0)
+        self.assertEqual(cleaned[1]["volume"], 0.0)
+
+
 class TrackerDashboardTests(Fixture, unittest.TestCase):
-    def store(self, calls=None):
+    def store(self, calls=None, bar_calls=None):
         return DashboardStore(
             self.root / "history.sqlite3", self.root / "w.json", self.exports,
             ai_review_directory=self.root / "ai_review", price_fetcher=fake_fetch(calls),
+            bar_fetcher=fake_bars(bar_calls),
         )
+
+    def test_chart_reuses_bars_and_adds_the_screen_numbers(self):
+        (self.exports / f"research_queue_{RUN}.json").write_text(json.dumps({"queue": [
+            {"ticker": "AAA", "research_rank": 1, "score_v3": 81.5, "v3_quintile": 5, "screen_status": "passes",
+             "pit_market_cap": 2.5e8, "pit_operating_margin_ttm": 0.2},
+        ]}), encoding="utf-8")
+        bar_calls = []
+        store = self.store(bar_calls=bar_calls)
+        first = store.tracker_chart("aaa", RUN)
+        self.assertTrue(first["available"])
+        self.assertEqual(first["screen"]["research_rank"], 1)
+        self.assertEqual([item["field"] for item in first["screen"]["figures"]], ["pit_operating_margin_ttm"])
+        self.assertEqual(first["screen"]["figures"][0]["kind"], "ratio")
+        store.tracker_chart("AAA", RUN)
+        self.assertEqual(len(bar_calls), 2)
+        # SPY is reused for another name; an empty answer is asked for again.
+        store.tracker_chart("BIG", RUN)
+        self.assertEqual([call[0] for call in bar_calls], ["AAA", "SPY", "BIG"])
+        self.assertIsNone(store.tracker_chart("BIG", RUN)["screen"])
+        store.tracker_chart("BBB", RUN)
+        store.tracker_chart("BBB", RUN)
+        self.assertEqual([call[0] for call in bar_calls].count("BBB"), 2)
+        missing = store.tracker_chart("NOPE", RUN)
+        self.assertFalse(missing["available"])
+        self.assertIn("NOPE is not tracked", missing["message"])
 
     def test_store_reads_stored_prices_and_fetches_only_on_refresh(self):
         calls = []
@@ -236,7 +373,7 @@ class TrackerDashboardTests(Fixture, unittest.TestCase):
         index_saved_run(self.root / "history.sqlite3", self.root / "runs", _save_run(self.root / "runs", ROWS))
         server = create_dashboard_server(
             self.root / "history.sqlite3", port=0, moonshot_directory=self.exports,
-            ai_review_directory=self.root / "ai_review", price_fetcher=fake_fetch(),
+            ai_review_directory=self.root / "ai_review", price_fetcher=fake_fetch(), bar_fetcher=fake_bars(),
         )
         Thread(target=server.serve_forever, daemon=True).start()
         try:
@@ -248,6 +385,12 @@ class TrackerDashboardTests(Fixture, unittest.TestCase):
             refreshed = json.loads(urlopen(request).read())
             self.assertTrue(refreshed["has_prices"])
             self.assertEqual(refreshed["groups"][1]["rows"][0]["ticker"], "BIG")
+            chart = json.loads(urlopen(f"{base}/api/tracker/chart?ticker=AAA&run_id={RUN}&range=5d").read())
+            self.assertEqual(chart["interval"], "5m")
+            self.assertEqual(chart["row"]["return_percent"], 20.0)
+            library = urlopen(f"{base}/assets/vendor/lightweight-charts.js")
+            self.assertEqual(library.headers["Content-Type"], "text/javascript; charset=utf-8")
+            self.assertIn(b"Lightweight Charts", library.read(400))
         finally:
             server.shutdown()
             server.server_close()

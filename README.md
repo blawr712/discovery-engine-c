@@ -422,6 +422,23 @@ import it from the watchlist menu with *Import list*), and **Copy tickers**
 copies them for pasting into Yahoo Finance or a broker. The tab is context
 only: nothing on it changes a cohort, a score or a rule.
 
+Clicking a ticker on the tab (or **Open full chart** above a charted row)
+opens the name's **chart view**: candles from Yahoo Finance with volume, the
+50- and 200-day averages, an arrow on the freeze date and a dashed line at the
+freeze-date close the forward test measures from. The benchmark is drawn as a
+line rebased to the name's freeze-date close, so the gap between the candles
+and the line is the return against the benchmark since the freeze. Ranges run
+from 5 days of 5-minute bars and 1 month of 30-minute bars to daily bars since
+the freeze, a year of daily bars and 5 years of weekly bars; Yahoo keeps
+intraday bars for about 60 days. Beside the chart are the since-frozen
+figures, the AI verdict and its deciding reason, the screen numbers at the
+freeze, and links to the company page, TradingView and Yahoo Finance; down the
+side is every tracked name, and the up and down arrow keys step through them.
+Bars are fetched on request and kept in memory for 5 minutes (intraday) or 15
+minutes (daily); nothing is stored. The charts use TradingView's open-source
+Lightweight Charts library (Apache 2.0), shipped in
+`src/dashboard_assets/vendor/` so the dashboard loads nothing from the web.
+
 Canadian names with no SEC registrant get a `not_reviewed` review written by
 code, since SEDAR+ may not be read automatically. A name that fails (for
 example a network error) is reported and retried by the next run of the
